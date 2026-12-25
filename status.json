@@ -1,6 +1,6 @@
 {
-  "checked": "2026-12-25T11:30:16+08:00",
-  "revision": "6a8debf68f284277056dfbffbf2477b37ba9c414",
+  "checked": "2026-12-25T11:35:16+08:00",
+  "revision": "ddb5825096d12d8174ad7ca12f7fc2d3fa6a9e54",
   "rooms": {
     "7X": {
       "request": "",
@@ -67,7 +67,7 @@
       "success": "2026-12-25T11:30:11+08:00"
     },
     "009光辉": {
-      "request": "",
+      "request": "cc34d4e7-2197-4528-8f2f-4b509bb88d86",
       "binding": "",
       "code": "ok",
       "protected": 0,
@@ -80,7 +80,7 @@
         "TK-澳洲"
       ],
       "sheet": "009官方直播间",
-      "success": "2026-12-25T11:30:11+08:00"
+      "success": "2026-12-25T11:35:16+08:00"
     }
   }
 }
