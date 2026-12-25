@@ -536,7 +536,7 @@ function renderHtml(updatedAt){
   h += '      <div class="hero-eyebrow">Schedule Reminder · ZEEKR Daily Live</div>\n';
   h += '      <h1>极氪日播间排班</h1>\n';
   h += '      <p class="hero-sub">' + ROOMS.join(" · ") + ' · 多直播间独立排班</p>\n';
-  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>\n      </div>\n      </div>\n';
+  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>\n      </div>\n      <div class="mac-release"><a class="mac-download" href="https://github.com/Kayn-QY/-/releases/download/v1.1.0/Zeekr-Schedule-1.1.0-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.1.0</span><a class="mac-help" href="https://github.com/Kayn-QY/-/releases/tag/v1.1.0" target="_blank" rel="noopener">安装说明</a></div>\n      </div>\n';
   h += '      <aside class="hero-remind" id="reminder">\n        <div class="hero-remind-head">\n          <span class="hero-remind-title">最近排班提醒</span>\n          <span class="hero-remind-badge">全部直播间</span>\n        </div>\n        ' + remindList + '\n      </aside>\n    </div>\n  </section>\n';
   h += '  ' + marquee + '\n';
   h += '  <div class="cards-grid">\n';
@@ -911,6 +911,12 @@ body{
 .hero-eyebrow{font-size:13px;color:var(--peach);font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;text-shadow:0 1px 8px rgba(0,0,0,.2)}
 .hero h1{font-size:clamp(30px,4.6vw,46px);font-weight:700;line-height:1.1;max-width:560px;text-shadow:0 2px 20px rgba(0,0,0,.25)}
 .hero-sub{margin-top:14px;font-size:15px;font-family:var(--font-sans);color:rgba(255,255,255,.85);max-width:520px;text-shadow:0 1px 10px rgba(0,0,0,.2)}
+.mac-release{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:18px;font:500 12px/1.5 var(--font-sans);color:rgba(255,255,255,.84)}
+.mac-release a{display:inline-flex;align-items:center;gap:6px;color:#fff;min-height:32px;text-underline-offset:4px}
+.mac-release .mac-download{font-weight:600;font-size:14px;color:var(--peach);text-decoration:none}
+.mac-release a:hover{text-decoration:underline;color:#fff}
+.mac-release .mac-help{font-size:12px}
+@media(max-width:420px){.mac-release{column-gap:9px;margin-top:13px}.mac-release .mac-download{font-size:13px}}
 .hero-actions{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;font-family:var(--font-sans)}
 /* 紧凑提醒卡片 - 全直播间 */
 .hero-remind{
@@ -1308,6 +1314,7 @@ function renderHtml(updatedAt){
           <a class="btn-primary" href="#schedule">查看排班</a>
           <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>
         </div>
+        <div class="mac-release"><a class="mac-download" href="https://github.com/Kayn-QY/-/releases/download/v1.1.0/Zeekr-Schedule-1.1.0-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.1.0</span><a class="mac-help" href="https://github.com/Kayn-QY/-/releases/tag/v1.1.0" target="_blank" rel="noopener">安装说明</a></div>
       </div>
       <aside class="hero-remind" id="reminder">
         <div class="hero-remind-head">
