@@ -5,7 +5,7 @@
 | 电脑系统 | 下载安装包 | 版本说明与校验值 |
 | --- | --- | --- |
 | Windows 11 x64 | [下载 Windows 版（EXE）](https://github.com/Kayn-QY/-/releases/download/v1.2.0/Zeekr-Schedule-1.2.0-Windows-x64-Setup.exe) | [v1.2.0 安装说明](https://github.com/Kayn-QY/-/releases/tag/v1.2.0) |
-| Mac · Apple 芯片（M 系列） | [下载 Mac 版（DMG）](https://github.com/Kayn-QY/-/releases/download/v1.1.0/Zeekr-Schedule-1.1.0-arm64.dmg) | [v1.1.0 安装说明](https://github.com/Kayn-QY/-/releases/tag/v1.1.0) |
+| Mac · Apple 芯片（M 系列） | [下载 Mac 版（DMG）](https://github.com/Kayn-QY/-/releases/download/v1.2.1/Zeekr-Schedule-1.2.1-arm64.dmg) | [v1.2.1 安装说明](https://github.com/Kayn-QY/-/releases/tag/v1.2.1) |
 
 Windows 用户双击 EXE 安装。Mac 用户打开 DMG，将「极氪排班卡」拖入「应用程序」后打开。Intel Mac 和其他系统可直接使用网页版。
 
