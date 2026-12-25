@@ -57,6 +57,25 @@ body{
   font-style:normal;user-select:none;box-shadow:0 2px 6px rgba(192,57,43,.4);
 }
 .room-tab-editor:hover .room-tab-del{display:block}
+.room-sync{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;margin-top:18px;padding:15px 18px;border:1px solid #fff9;border-radius:16px;background:#ffffff69;font-size:13px;color:#455568}
+.sync-info{flex:1 1 300px;min-width:0}
+.sync-head,.sync-controls,.sheet-select{display:flex;align-items:center;gap:10px}
+.sync-head{flex-wrap:wrap;color:#0f1e3d;font-weight:600}
+#sync-title,#sync-note{overflow-wrap:anywhere}
+#sync-note{font-size:12px;line-height:1.6;color:#526379;margin-top:5px}
+#sync-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:22px;padding:1px 10px;border-radius:999px;background:#fff1d7;color:#83520c}
+#sync-badge:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#sync-badge[data-tone=ok]{background:#dcf4e9;color:#116647}
+#sync-badge[data-tone=error]{background:#ffe6e2;color:#9b3426}
+#sync-badge[data-tone=manual]{background:#e4eaf2;color:#42536c}
+.sync-controls{flex-wrap:wrap;max-width:100%}
+.sheet-select{font-weight:500;font-size:12px;flex-wrap:wrap}
+#sheet-picker,#sheet-input{font:inherit;font-size:13px;max-width:240px;min-width:0;background:#fffd;border:1px solid #cad5df;border-radius:10px;color:#0f1e3d;padding:9px;min-height:38px}
+#sheet-custom{flex-basis:100%}
+#sheet-custom:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#sync-now{background:#17365a;color:white;border-color:#17365a}
+#sync-now:disabled{opacity:.5;cursor:default}
+@media(max-width:640px){.room-sync{padding:12px}.sync-controls{width:100%;flex-wrap:nowrap;align-items:flex-end}.sheet-select{flex:1;min-width:0;gap:5px}#sheet-picker{width:100%}#sheet-input{width:100%}}
 .room-tab-del:hover{background:#a93226}
 .room-tab-editor:hover{background:rgba(255,255,255,.75)}
 .room-tab-editor.active{
@@ -241,10 +260,21 @@ td.cell.empty{color:rgba(31,44,68,.25)}
     <header class="card-head">
       <h1>极氪日播间排班 · 在线编辑</h1>
       <p class="sub">切换直播间独立编辑 · 点击单元格直接修改 · 保存后自动更新公开网页（GitHub Pages 约 1~2 分钟后生效）</p>
-      <p style="font-size:13px;color:#4a5a72;margin-top:12px">按企微工作表名称添加直播间，点击 × 移除。保存并发布后，排班卡会自动更新。</p>
+      <p style="font-size:13px;color:#4a5a72;margin-top:12px">新增后按名称匹配企业微信工作表，匹配失败可手动绑定。同步 Mac 在线时每 10 分钟更新，保留网页手动修改的场次。</p>
       <div class="room-switch" id="room-switch">
         <span class="room-switch-label">直播间</span>
       </div>
+      <section class="room-sync" aria-label="当前直播间的企业微信同步">
+        <div class="sync-info">
+          <div class="sync-head"><span id="sync-badge" role="status" data-tone="wait">检查中</span><span id="sync-title"></span></div>
+          <div id="sync-note"></div>
+        </div>
+        <div class="sync-controls">
+          <label class="sheet-select">企微工作表<select id="sheet-picker" aria-label="企微工作表"></select></label>
+          <button class="btn-outline" id="sync-now" type="button" title="保存当前所有修改，并请求同步选中的直播间">立即同步</button>
+        </div>
+        <div id="sheet-custom" hidden><label for="sheet-input">工作表全名</label> <input id="sheet-input" maxlength="70" placeholder="与企微表格底部的标签完全一致"><button class="btn-outline" id="sheet-apply" type="button">应用绑定</button></div>
+      </section>
       <div class="toolbar">
         <a class="btn-ghost" href="index.html">← 前往排班表</a>
         <button class="btn-outline" id="btn-prev-week">上周</button>
@@ -698,6 +728,164 @@ function escapeHtml(s){
 function jsSafe(o){ return JSON.stringify(o).replace(/</g, "\\u003c"); }
 
 let baseline = null;
+let syncDoc = null, syncBusy = false, syncOffline = false, lastCheckedRev = "";
+let pickerDraft = "", dirtyAtLoad = "", awaitingRoom = "";
+const SYNC_ERRORS = {
+  missing:"未找到同名工作表，请从列表选择，或输入工作表全名。",
+  ambiguous:"有多个名称接近的工作表，请指定其中一张。",
+  duplicate:"多个直播间指向同一张表，请检查绑定。",
+  source:"无法读取企业微信，请在同步 Mac 检查网络和企微登录。",
+  load:"工作表没有完整加载，请重新同步。",
+  empty:"未读到有效场次，请检查工作表和日期格式。",
+  incomplete:"排班数量异常减少，已暂停覆盖，请检查源表。",
+  parse:"无法解析这张工作表，请检查排班格式。"
+};
+function binding(r){ return cfg.roomSync?.[r] || {}; }
+function fingerprint(){return JSON.stringify([schedule,cfg,rooms]);}
+function needsWrite(){return dirtyAtLoad!==fingerprint();}
+function setBinding(sheet){
+  cfg.roomSync ||= {};
+  cfg.roomSync[currentRoom]={sheet, request:crypto.randomUUID()};
+  pickerDraft="";
+  drawSync();
+}
+function candidates(){
+  const record=syncDoc?.rooms?.[currentRoom];
+  if(record?.candidates?.length)return [...record.candidates];
+  return [...new Set(Object.values(syncDoc?.rooms || {}).flatMap(o=>o.candidates||[]))];
+}
+function draftForRoom(){
+  return JSON.stringify(binding(currentRoom))!==JSON.stringify(JSON.parse(baseline)[1]?.roomSync?.[currentRoom]||{});
+}
+function drawSync(){
+  if(!baseline)return;
+  const spec=binding(currentRoom), sheet=spec.sheet||"", r=syncDoc?.rooms?.[currentRoom];
+  const pick=$("sheet-picker"), badge=$("sync-badge"), list=candidates();
+  const custom=pickerDraft===currentRoom;
+  const choices=[new Option("按名称自动匹配","")];
+  if(sheet && sheet!=="@manual" && !list.includes(sheet)) list.push(sheet);
+  for(const t of list){
+    const other=rooms.find(name=>name!==currentRoom && (binding(name).sheet || syncDoc?.rooms?.[name]?.sheet)===t);
+    const option=new Option(other?t+" · "+other+" 已用":t,t);
+    option.disabled=!!other && t!==sheet;
+    choices.push(option);
+  }
+  choices.push(new Option("输入其他工作表名…","@custom"),new Option("仅手动排班","@manual"));
+  if(document.activeElement!==pick || !pick.options.length || custom || pick.value!==sheet) {
+    pick.replaceChildren(...choices);
+    pick.value=custom?"@custom":sheet;
+  }
+  $("sheet-custom").hidden=!custom;
+  const draft=draftForRoom(), waiting=!r || r.request!==(spec.request||"") || r.binding!==sheet;
+  const late=syncDoc && Date.now()-Date.parse(syncDoc.checked)>20*60*1000;
+  const sync=$("sync-now");
+  sync.disabled=custom || sheet==="@manual" || $("btn-save").disabled;
+  let tone="wait", state="等待同步", title=sheet || (!waiting && r?.sheet) || "按直播间名称匹配", note="";
+  const last=r?.success ? "上次成功 "+r.success.slice(5,16).replace("T"," ")+"（北京时间）" : "";
+  if(custom){state="待绑定"; note="输入企微工作表名称后点击应用绑定。";}
+  else if(draft){state="未发布";note="保存并发布后生效。立即同步也会保存所有修改。";}
+  else if(sheet==="@manual"){tone="manual";state="手动排班";title=currentRoom;note="不会从企业微信更新。";}
+  else if(waiting){note="同步 Mac 在线时会在约 1 分钟内接收请求，读表还需一些时间。";}
+  else if(r.code==="ok" && !late && !syncOffline){
+    tone="ok";state="已同步";note=last;
+    if(r.protected)note+=" · 保留 "+r.protected+" 场网页与源表的差异";
+  }else if(SYNC_ERRORS[r.code]){
+    tone="error";state=["missing","ambiguous","duplicate"].includes(r.code)?"匹配失败":"同步失败";
+    note=SYNC_ERRORS[r.code]+" 已保留原排班。"+last;
+  }
+  if(!draft && !custom && sheet!=="@manual" && (late||syncOffline)){
+    if(tone!=="error"){tone="wait";state="等待同步";note=last;}
+    note+=(note?" · ":"")+(syncOffline?"暂时无法读取状态":"同步 Mac 暂无新回报，请检查开机、网络和企微登录。");
+  }
+  badge.dataset.tone=tone; badge.textContent=state;
+  $("sync-title").textContent=title;
+  $("sync-note").textContent=note;
+  if(!draft && !waiting && awaitingRoom===currentRoom && $("save-status").textContent.startsWith("已发布，等待")){
+    if(tone==="ok" || tone==="error"){
+      setStatus(tone==="ok"?currentRoom+" 排班已同步。":currentRoom+" 未完成同步，请查看上方提示。",tone==="error");
+      awaitingRoom="";
+    }
+  }
+}
+async function readRepo(path,ref){
+  const token=getToken();
+  const url=API+path+"?ref="+encodeURIComponent(ref);
+  const res=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(12000),
+    headers:token?{Authorization:"Bearer "+token}:{}});
+  if(!res.ok)throw Error("无法读取最新版本");
+  const file=await res.json();
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content), c=>c.charCodeAt(0))));
+}
+async function latestPair(){
+  const res=await fetch(API.replace(/contents\/$/,"")+"commits/main",
+    {cache:"no-store",signal:AbortSignal.timeout(12000),headers:{Authorization:"Bearer "+getToken()}});
+  if(!res.ok)throw Error("无法读取最新版本");
+  const sha=(await res.json()).sha;
+  return Promise.all(["schedule.json","config.json"].map(n=>readRepo(n,sha)));
+}
+async function checkSync(){
+  if(syncBusy || !baseline || document.hidden || $("btn-save").disabled)return;
+  syncBusy=true;
+  const before=baseline;
+  try{
+    let report;
+    try{report=await readRepo("status.json","sync-status");}
+    catch(e){
+      const res=await fetch("https://raw.githubusercontent.com/Kayn-QY/-/sync-status/status.json?minute="+Math.floor(Date.now()/60000),{cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if(!res.ok)throw e;
+      report=await res.json();
+    }
+    if(!report.rooms || !report.revision)throw Error("状态不可用");
+    if(syncDoc && report.checked<syncDoc.checked)return;
+    syncDoc=report; syncOffline=false;
+    if(before!==baseline || $("btn-save").disabled)return;
+    if(lastCheckedRev!==report.revision && getToken()){
+      const pair=await latestPair();
+      if(before!==baseline || $("btn-save").disabled)return;
+      if(JSON.stringify(pair)!==baseline){
+        if(needsWrite() || pickerDraft || document.activeElement?.isContentEditable){
+          setStatus("线上有新排班，已保留当前编辑。请先备份改动，再刷新页面核对。",true);
+          return;
+        }
+        [schedule,cfg]=pair;rooms=cfg.rooms.slice();
+        baseline=JSON.stringify(pair);
+        if(!rooms.includes(currentRoom))currentRoom=rooms[0];
+        dirtyAtLoad=fingerprint();
+        renderRoomSwitch();renderTable();bindCells();
+      }
+      lastCheckedRev=report.revision;
+    }
+  }catch(e){syncOffline=true;}
+  finally{syncBusy=false;drawSync();}
+}
+function initSync(){
+  $("sheet-picker").onchange=e=>{
+    const value=e.target.value;
+    if(value==="@custom"){
+      pickerDraft=currentRoom;$("sheet-input").value="";drawSync();$("sheet-input").focus();
+    }else setBinding(value);
+  };
+  $("sheet-apply").onclick=()=>{
+    const name=$("sheet-input").value.trim();
+    if(!/^[\p{L}\p{N}_ ·（）()&+./【】—-]{1,70}$/u.test(name)){
+      setStatus("请输入工作表全名，不要填写文档网址。",true);return;
+    }
+    if(rooms.some(r=>r!==currentRoom && (binding(r).sheet||syncDoc?.rooms?.[r]?.sheet)===name)){
+      setStatus("这张工作表已被其他直播间使用。",true);return;
+    }
+    setBinding(name);setStatus("已选择工作表，请保存并发布。",false);
+  };
+  $("sync-now").onclick=async()=>{
+    if(needsWrite() && !confirm("立即同步会保存并发布当前所有修改，再读取当前直播间的企微工作表。确认继续？"))return;
+    setBinding(binding(currentRoom).sheet||"");
+    await save(true);
+  };
+  checkSync();
+  setInterval(()=>{if(getToken())checkSync();},20000);
+  setInterval(()=>{if(!getToken())checkSync();},120000);
+  document.addEventListener("visibilitychange",checkSync);
+}
+
 function migrateIfOld(data){
   const keys = Object.keys(data);
   if (keys.length && keys.every(k => /^\d{4}-\d{2}-\d{2}$/.test(k))) return {"7X": data};
@@ -710,20 +898,24 @@ function roomKey(name){
 
 async function loadData(){
   try {
+    async function fromPages(){
     const [sRes, cRes] = await Promise.all([
       fetch("schedule.json", {cache: "no-store"}),
       fetch("config.json", {cache: "no-store"}),
     ]);
     if (!sRes.ok) throw new Error("schedule.json 加载失败: " + sRes.status);
     if (!cRes.ok) throw new Error("config.json 加载失败");
-    const data = await sRes.json();
-    cfg = await cRes.json();
+    return [await sRes.json(),await cRes.json()];
+    }
+    const [data,config]=getToken()?await latestPair().catch(fromPages):await fromPages();
+    cfg=config;
     const source = migrateIfOld(data);
     rooms = cfg.rooms || Object.keys(source);
     if (!rooms.length || rooms.some(r => !r || Object.hasOwn(Object.prototype,r))) throw new Error("直播间配置异常");
     baseline = JSON.stringify([data,cfg]);
     rooms = rooms.slice();
     schedule = Object.fromEntries(rooms.map(r => [r,source[r] || {}]));
+    dirtyAtLoad=fingerprint();
     if (!rooms.includes(currentRoom)) currentRoom = rooms[0];
     displayDates = weekDates(thisMonday());
     selectedDate = "";
@@ -734,6 +926,8 @@ async function loadData(){
 }
 
 function renderRoomSwitch(){
+  pickerDraft="";
+  drawSync();
   const wrap = $("room-switch");
   let html = '<span class="room-switch-label">直播间</span>';
   rooms.forEach(r => {
@@ -755,7 +949,7 @@ function switchRoom(room){
 }
 
 function addRoomEditor(){
-  const name = prompt("输入新直播间名称：");
+  const name = prompt("输入新直播间名称，系统会按名称匹配企微工作表");
   if (!name) return;
   const room = name.trim();
   if (!room) { setStatus("直播间名称不能为空", true); return; }
@@ -764,6 +958,8 @@ function addRoomEditor(){
   }
   if (rooms.some(r => roomKey(r) === roomKey(room))) { setStatus("直播间「" + room + "」已存在", true); return; }
   rooms.push(room);
+  cfg.roomSync ||= {};
+  cfg.roomSync[room]={sheet:"",request:crypto.randomUUID()};
   schedule[room] = {};
   currentRoom = room;
   renderRoomSwitch();
@@ -777,6 +973,7 @@ function deleteRoomEditor(room){
   if (!confirm(`确认删除直播间「${room}」？保存并发布后将删除该直播间的全部排班，企业微信源表不变。`)) return;
   rooms = rooms.filter(r => r !== room);
   delete schedule[room];
+  if(cfg.roomSync)delete cfg.roomSync[room];
   if (currentRoom === room) currentRoom = rooms[0];
   cfg.rooms = rooms.slice();
   renderRoomSwitch();
@@ -1392,19 +1589,24 @@ async function publish(html){
     return JSON.parse(new TextDecoder().decode(bytes));
   }));
   if (JSON.stringify(prior) !== baseline) throw new Error("线上排班已更新，请刷新页面后重新编辑，避免覆盖新数据。");
-  const entries = [...files,"index.html","output/schedule.html"];
+  const entries = html===null?["config.json"]:[...files,"index.html","output/schedule.html"];
   const data = [schedule,cfg];
-  const contents = [...data.map(x => JSON.stringify(x,null,2)+"\n"),html,html];
+  const contents = html===null?[JSON.stringify(cfg,null,2)+"\n"]:[...data.map(x => JSON.stringify(x,null,2)+"\n"),html,html];
   const tree = await request("git/trees",{
     base_tree:head.commit.tree.sha,
     tree:entries.map((path,i)=>({path,mode:"100644",type:"blob",content:contents[i]}))
   });
-  const commit = await request("git/commits",{message:"在线编辑排班及直播间",tree:tree.sha,parents:[head.sha]});
+  const commit = await request("git/commits",{message:html===null?"请求同步 · "+currentRoom:"在线编辑排班及直播间",tree:tree.sha,parents:[head.sha]});
   await request("git/refs/heads/main",{sha:commit.sha,force:false},"PATCH");
   baseline = JSON.stringify(data);
 }
 
-async function save(){
+async function save(immediate=false){
+  if(pickerDraft){setStatus("请先应用工作表名称，或选择按名称自动匹配。",true);return;}
+  if($("btn-save").disabled)return;
+  const requested=immediate===true || draftForRoom();
+  const configOnly=immediate===true && JSON.stringify([schedule,rooms])===JSON.stringify([JSON.parse(baseline)[0],JSON.parse(baseline)[1].rooms]);
+  if(!configOnly){
   // 收集当前直播间表格输入
   document.querySelectorAll("td.cell").forEach(td => {
     const d = td.dataset.date, s = td.dataset.slot, r = td.dataset.role;
@@ -1436,11 +1638,12 @@ async function save(){
 
   cfg.rooms = rooms.slice();
   cfg.display_dates = displayDates.slice();
+  }
 
   const now = new Date();
   const pad = n => String(n).padStart(2, "0");
   const updatedAt = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const html = renderHtml(updatedAt);
+  const html = configOnly ? null : renderHtml(updatedAt);
 
   if (!getToken()) {
     $("token-bar").style.display = "block";
@@ -1455,7 +1658,9 @@ async function save(){
   try {
     document.querySelector("main")?.setAttribute("inert","");
     await publish(html);
-    setStatus("保存成功！GitHub Pages 约 1~2 分钟后自动更新，可点「返回首页」确认。", false);
+    dirtyAtLoad=fingerprint();
+    awaitingRoom=requested ? currentRoom : "";
+    setStatus(requested && binding(currentRoom).sheet!=="@manual" ? "已发布，等待同步 Mac 读取企微排班。完成后这里会自动更新。" : "保存成功！网页和排班卡将在缓存更新后显示最新排班。", false);
   } catch (e) {
     setStatus(e.message, true);
     if (/Bad credentials|401/.test(e.message)) {
@@ -1464,6 +1669,7 @@ async function save(){
   } finally {
     document.querySelector("main")?.removeAttribute("inert");
     btn.disabled = false;
+    drawSync();
   }
 }
 
@@ -1880,7 +2086,7 @@ document.addEventListener("paste", e => {
 function init(){
   $("btn-prev-week").addEventListener("click", () => shiftWeek(-1));
   $("btn-next-week").addEventListener("click", () => shiftWeek(1));
-  $("btn-save").addEventListener("click", save);
+  $("btn-save").addEventListener("click", ()=>save());
   $("btn-clear-all").addEventListener("click", clearAll);
   $("btn-paste-parse").addEventListener("click", openPasteModal);
   $("btn-token-save").addEventListener("click", () => {
@@ -1890,6 +2096,7 @@ function init(){
     $("token-bar").style.display = "none";
     $("token-input").value = "";
     setStatus("Token 已保存（仅本浏览器有效）", false);
+    checkSync();
   });
   $("btn-token-clear").addEventListener("click", () => {
     localStorage.removeItem("gh_token");
@@ -1921,6 +2128,7 @@ function init(){
   renderTable();
   bindCells();
   init();
+  initSync();
   if (getToken()) { $("token-bar").style.display = "none"; }
 })();
 </script>

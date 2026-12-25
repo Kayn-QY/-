@@ -6,6 +6,7 @@
 数据层：schedule.json = {room: {date: {slot: {role: value}}}}
 注意：CSS_TEMPLATE 与 editor.html 中 CSS_VIEW、PAGE_JS 需保持一致。
 """
+from html import escape
 import json
 import os
 import re
@@ -695,7 +696,7 @@ def build_room_table_html(room, data, dates, active=False):
                         cls = "cell car"
                     elif role_key == "time":
                         cls = "cell time"
-                    cells.append(f'<td class="{cls}">{val}</td>')
+                    cells.append(f'<td class="{cls}">{escape(val)}</td>')
                 else:
                     cells.append('<td class="cell empty">·</td>')
             row_label = f'<span class="slot-badge">{slot}</span>' if role_key == "time" else ""
@@ -730,7 +731,7 @@ def build_stats_html(data, room):
                 counter[name] += 1
     if counter:
         return "".join(
-            f'<span class="chip">主播 <b>{name}</b> × {cnt} 场</span>' for name, cnt in counter.most_common()
+            f'<span class="chip">主播 <b>{escape(name)}</b> × {cnt} 场</span>' for name, cnt in counter.most_common()
         )
     if room == "问我我":
         return '<a class="chip chip-edit" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>'
@@ -812,8 +813,8 @@ def build_remind_html(schedule, rooms):
                 cls = " off"
             items.append(
                 f'<div class="hero-remind-item"><span class="hero-remind-room">{room}</span>'
-                f'<div class="hero-remind-info"><span class="hero-remind-slot">{st}</span>'
-                f'<span class="hero-remind-name{cls}">{an}</span></div>'
+                f'<div class="hero-remind-info"><span class="hero-remind-slot">{escape(st)}</span>'
+                f'<span class="hero-remind-name{cls}">{escape(an)}</span></div>'
                 f'<span class="hero-remind-time">{cd}</span></div>'
             )
             continue
@@ -850,14 +851,14 @@ def build_remind_html(schedule, rooms):
         if best["anchor"]:
             items.append(
                 f'<div class="hero-remind-item"><span class="hero-remind-room">{room}</span>'
-                f'<div class="hero-remind-info"><span class="hero-remind-slot">{st}</span>'
-                f'<span class="hero-remind-name">{best["anchor"]}</span></div>'
+                f'<div class="hero-remind-info"><span class="hero-remind-slot">{escape(st)}</span>'
+                f'<span class="hero-remind-name">{escape(best["anchor"])}</span></div>'
                 f'<span class="hero-remind-time">{cd}</span></div>'
             )
         else:
             items.append(
                 f'<div class="hero-remind-item"><span class="hero-remind-room">{room}</span>'
-                f'<div class="hero-remind-info"><span class="hero-remind-slot">{st}</span>'
+                f'<div class="hero-remind-info"><span class="hero-remind-slot">{escape(st)}</span>'
                 f'<span class="hero-remind-name off">无场次</span></div>'
                 f'<span class="hero-remind-time">{cd}</span></div>'
             )
