@@ -1,12 +1,12 @@
 {
-  "checked": "2026-12-25T16:39:09+08:00",
+  "checked": "2026-12-26T00:15:42+08:00",
   "revision": "91afd9ae856a7e9893816ef251db22adce73b61d",
   "rooms": {
     "7X": {
       "request": "",
       "binding": "",
-      "code": "ok",
-      "protected": 2,
+      "code": "source",
+      "protected": 0,
       "candidates": [
         "猎装官方直播间",
         "7X官方直播间",
@@ -21,8 +21,8 @@
     "8X": {
       "request": "",
       "binding": "",
-      "code": "ok",
-      "protected": 2,
+      "code": "source",
+      "protected": 0,
       "candidates": [
         "猎装官方直播间",
         "7X官方直播间",
@@ -37,7 +37,7 @@
     "9X": {
       "request": "",
       "binding": "",
-      "code": "ok",
+      "code": "source",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -53,7 +53,7 @@
     "猎装": {
       "request": "",
       "binding": "",
-      "code": "ok",
+      "code": "source",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -69,7 +69,7 @@
     "009光辉": {
       "request": "cc34d4e7-2197-4528-8f2f-4b509bb88d86",
       "binding": "",
-      "code": "ok",
+      "code": "source",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
