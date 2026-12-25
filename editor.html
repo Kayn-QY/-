@@ -52,8 +52,8 @@ body{
   box-shadow:inset 0 1px 0 #fff;transition:all .2s;font-family:var(--font-sans);white-space:nowrap;
 }
 .room-tab-del{
-  display:none;position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;
-  background:#c0392b;color:#fff;font-size:13px;line-height:18px;text-align:center;cursor:pointer;
+  display:block;position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;
+  background:#c0392b;color:#fff;font-size:13px;line-height:20px;text-align:center;cursor:pointer;
   font-style:normal;user-select:none;box-shadow:0 2px 6px rgba(192,57,43,.4);
 }
 .room-tab-editor:hover .room-tab-del{display:block}
@@ -64,7 +64,7 @@ body{
   box-shadow:0 8px 18px rgba(10,27,51,.35);
 }
 .room-tab-add{
-  display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;
+  display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;
   border:1px dashed rgba(144,88,49,.6);background:rgba(255,255,255,.35);color:var(--clay);
   border-radius:12px;font-size:18px;line-height:1;cursor:pointer;transition:all .2s;font-family:var(--font-sans);
 }
@@ -241,6 +241,7 @@ td.cell.empty{color:rgba(31,44,68,.25)}
     <header class="card-head">
       <h1>极氪日播间排班 · 在线编辑</h1>
       <p class="sub">切换直播间独立编辑 · 点击单元格直接修改 · 保存后自动更新公开网页（GitHub Pages 约 1~2 分钟后生效）</p>
+      <p style="font-size:13px;color:#4a5a72;margin-top:12px">按企微工作表名称添加直播间，点击 × 移除。保存并发布后，排班卡会自动更新。</p>
       <div class="room-switch" id="room-switch">
         <span class="room-switch-label">直播间</span>
       </div>
@@ -289,8 +290,6 @@ td.cell.empty{color:rgba(31,44,68,.25)}
 
 <!-- PAGE_JS 模板：与 render_web.py 的 PAGE_JS 逐字节一致，由生成脚本注入 -->
 <script type="text/plain" id="page-js-template">
-
-
 "use strict";
 var WEEKDAYS_JS = ["周日","周一","周二","周三","周四","周五","周六"];
 var ROLES_JS = [["time","直播时间"],["car","直播车型"],["anchor","主播"]];
@@ -308,65 +307,37 @@ function fmtD(d){ return d.slice(5).replace("-", "/"); }
 function parseD(s){ var m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/); if (m) return new Date(+m[1], +m[2]-1, +m[3]); return null; }
 function weekOf(d){ var dt = parseD(d); return dt ? WEEKDAYS_JS[dt.getDay()] : ""; }
 
-var WEEK_START = null;
-function pad2(n){ return n < 10 ? "0" + n : String(n); }
-function bjNow(){
-  var n = new Date();
-  return new Date(n.getTime() + (n.getTimezoneOffset() + 480) * 60000);
+function displayDatesFor(){
+  return weekDates();
 }
-function mondayOf(dt){
-  var x = new Date(dt); x.setHours(0,0,0,0);
-  var day = x.getDay();
-  x.setDate(x.getDate() + (day === 0 ? -6 : 1 - day));
-  return x;
-}
-function thisMonday(){
-  var n = bjNow();
-  return mondayOf(new Date(n.getFullYear(), n.getMonth(), n.getDate()));
-}
-function weekDates(monday){
+/* ---- 7天周窗口：默认本周（周一~周日），上周/下周翻页 ---- */
+function toISO(d){ return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()); }
+function mondayOf(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); var day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day); return x; }
+var weekStart = mondayOf(bjNow());
+function weekDates(){
   var out = [];
-  for (var i = 0; i < 7; i++){
-    var x = new Date(monday); x.setDate(x.getDate() + i);
-    out.push(pad2(x.getFullYear()) + "-" + pad2(x.getMonth()+1) + "-" + pad2(x.getDate()));
-  }
+  for (var i = 0; i < 7; i++){ var x = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i); out.push(toISO(x)); }
   return out;
 }
-function todayISO(){
-  var n = bjNow();
-  return pad2(n.getFullYear()) + "-" + pad2(n.getMonth()+1) + "-" + pad2(n.getDate());
-}
-function weekLabel(){
-  if (!WEEK_START) WEEK_START = thisMonday();
-  var wd = weekDates(WEEK_START);
-  return fmtD(wd[0]) + " ~ " + fmtD(wd[6]);
-}
-function shiftWeek(n){
-  if (!WEEK_START) WEEK_START = thisMonday();
-  WEEK_START = new Date(WEEK_START.getTime() + n * 7 * 86400000);
-  renderAllTables();
-}
-
-function displayDatesFor(){
-  if (!WEEK_START) WEEK_START = thisMonday();
-  return weekDates(WEEK_START);
-}
-
+function todayISO(){ return toISO(bjNow()); }
+function fmtShort(d){ return d.slice(5).replace("-", "/"); }
+function weekLabel(){ var ws = weekDates(); return fmtShort(ws[0]) + " ~ " + fmtShort(ws[6]); }
+function shiftWeek(n){ weekStart.setDate(weekStart.getDate() + n * 7); renderAllTables(); }
 function renderAllTables(){
-  var content = document.querySelector(".content");
-  if (!content) return;
-  var updatedAt = ((document.querySelector("#schedule .sub time") || {}).textContent || "");
-  var parser = new DOMParser();
-  var doc = parser.parseFromString(renderHtml(updatedAt), "text/html");
-  var newContent = doc.querySelector(".content");
-  if (newContent) content.replaceWith(newContent);
-  initRoomPage();
+  var active = "";
+  document.querySelectorAll(".sheet-tab").forEach(function(t){ if (t.classList.contains("active")) active = t.dataset.room; });
+  var wrap = document.querySelector(".room-tables");
+  if (wrap) wrap.innerHTML = ROOMS.map(buildRoomTable).join("");
+  if (active) switchRoom(active);
+  var lbl = document.getElementById("week-label");
+  if (lbl) lbl.textContent = weekLabel();
+  applyMobileView();
 }
 
 function buildRoomTable(room){
   var dates = displayDatesFor();
-  var today = todayISO();
   var data = SCHEDULE[room] || {};
+  var today = todayISO();
   var dateHeader = dates.map(function(d){ return '<th class="date-col' + (d === today ? " today" : "") + '" data-d="' + d + '">' + fmtD(d) + '<span class="wd">' + weekOf(d) + '</span></th>'; }).join("");
   var leftRows = [];
   var rightRows = [];
@@ -416,10 +387,15 @@ function buildStats(room){
   var arr = Object.keys(counter).map(function(n){ return '<span class="chip">主播 <b>' + esc(n) + '</b> × ' + counter[n] + ' 场</span>'; });
   if (arr.length) return arr.join("");
   return room === "问我我"
-    ? '<a class="chip chip-edit" href="editor.html" target="_blank">在线编辑</a>'
+    ? '<a class="chip chip-edit" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>'
     : '<span class="chip">今日暂无</span>';
 }
 
+function pad2(n){ return n < 10 ? "0" + n : String(n); }
+function bjNow(){
+  var n = new Date();
+  return new Date(n.getTime() + (n.getTimezoneOffset() + 480) * 60000);
+}
 function clockMin(t){
   var m = String(t).match(/^(\d{1,2}):(\d{2})/);
   return m ? (+m[1]) * 60 + (+m[2]) : -1;
@@ -488,15 +464,29 @@ function buildRemind(){
   var items = [];
   ROOMS.forEach(function(room){
     var live = currentLive(room);
-    if (live && live.off){
-      var cdMin = Math.round((live.end - bjNow()) / 60000);
-      var cd = cdMin < 1 ? "即将下播" : cdMin + "分钟后下播";
-      var st = live.slot + " " + live.time;
-      if (live.anchor){
-        items.push('<div class="hero-remind-item"><span class="hero-remind-room">' + esc(room) + '</span><div class="hero-remind-info"><span class="hero-remind-slot">' + st + '</span><span class="hero-remind-name">' + esc(live.anchor) + '</span></div><span class="hero-remind-time">' + cd + '</span></div>');
+    if (live){
+      // 直播中：提醒指向「下一场」；下一场有人→换播，否则→下播（主播位显示"无场次"）
+      var day = SCHEDULE[room][todayISO()] || {};
+      var _li = SLOT_ORDER_JS.indexOf(live.slot);
+      var nslot = (_li >= 0 && _li + 1 < SLOT_ORDER_JS.length) ? SLOT_ORDER_JS[_li + 1] : null;
+      var ninfo = nslot ? (day[nslot] || {}) : null;
+      var nstartMin = ninfo ? clockMin(ninfo.time) : -1;
+      var nAnchor = ninfo ? (ninfo.anchor || "").trim() : "";
+      var _now = bjNow();
+      var st, cd, an;
+      if (nstartMin >= 0 && nAnchor){
+        var nxStart = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate(), Math.floor(nstartMin / 60), nstartMin % 60);
+        var d2 = Math.round((nxStart - _now) / 60000);
+        cd = d2 < 1 ? "即将换播" : d2 + "分钟后换播";
+        st = nslot + " " + ninfo.time;
+        an = nAnchor;
       } else {
-        items.push('<div class="hero-remind-item"><span class="hero-remind-room">' + esc(room) + '</span><div class="hero-remind-info"><span class="hero-remind-slot">' + st + '</span><span class="hero-remind-name off">无人播</span></div><span class="hero-remind-time">' + cd + '</span></div>');
+        var d2b = Math.round((live.end - _now) / 60000);
+        cd = d2b < 1 ? "即将下播" : d2b + "分钟后下播";
+        st = nslot || live.slot;
+        an = "无场次";
       }
+      items.push('<div class="hero-remind-item"><span class="hero-remind-room">' + esc(room) + '</span><div class="hero-remind-info"><span class="hero-remind-slot">' + st + '</span><span class="hero-remind-name' + (an === "无场次" ? " off" : "") + '">' + esc(an) + '</span></div><span class="hero-remind-time">' + cd + '</span></div>');
       return;
     }
     var b = nextRemind(room);
@@ -546,7 +536,7 @@ function renderHtml(updatedAt){
   h += '      <div class="hero-eyebrow">Schedule Reminder · ZEEKR Daily Live</div>\n';
   h += '      <h1>极氪日播间排班</h1>\n';
   h += '      <p class="hero-sub">' + ROOMS.join(" · ") + ' · 多直播间独立排班</p>\n';
-  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">在线编辑</a>\n      </div>\n      </div>\n';
+  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>\n      </div>\n      </div>\n';
   h += '      <aside class="hero-remind" id="reminder">\n        <div class="hero-remind-head">\n          <span class="hero-remind-title">最近排班提醒</span>\n          <span class="hero-remind-badge">全部直播间</span>\n        </div>\n        ' + remindList + '\n      </aside>\n    </div>\n  </section>\n';
   h += '  ' + marquee + '\n';
   h += '  <div class="cards-grid">\n';
@@ -569,49 +559,6 @@ function switchRoom(room){
   document.querySelectorAll("[data-stats-for]").forEach(function(s){ s.style.display = (s.dataset.statsFor === room) ? "" : "none"; });
 }
 
-function ghGetSha(path){
-  var token = (localStorage.getItem("gh_token") || "").trim();
-  return fetch("https://api.github.com/repos/Kayn-QY/-/contents/" + path, { headers: { Authorization: "Bearer " + token } })
-    .then(function(r){ if (!r.ok) { if (r.status === 404) return null; throw new Error("获取 " + path + " 失败: HTTP " + r.status); } return r.json(); })
-    .then(function(j){ return j ? j.sha : null; });
-}
-function ghPut(path, content){
-  return ghGetSha(path).then(function(sha){
-    var body = { message: "在线编辑排班表", content: btoa(unescape(encodeURIComponent(content))) };
-    if (sha) body.sha = sha;
-    return fetch("https://api.github.com/repos/Kayn-QY/-/contents/" + path, {
-      method: "PUT",
-      headers: { Authorization: "Bearer " + (localStorage.getItem("gh_token") || "").trim(), "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    }).then(function(r){
-      if (!r.ok) { throw new Error("更新 " + path + " 失败: HTTP " + r.status); }
-    });
-  });
-}
-
-function addRoom(){
-  var name = prompt("输入新直播间名称：");
-  if (!name) return;
-  var room = name.trim();
-  if (!room) { alert("直播间名称不能为空"); return; }
-  if (ROOMS.indexOf(room) >= 0) { alert("直播间「" + room + "」已存在"); return; }
-  var token = (localStorage.getItem("gh_token") || "").trim();
-  if (!token) { alert("新增直播间需要 GitHub Token（请先在在线编辑器保存 Token 后重试）。"); window.open("editor.html", "_blank"); return; }
-  SCHEDULE[room] = {};
-  CFG.rooms = ROOMS.concat([room]);
-  ROOMS = CFG.rooms.slice();
-  var now = new Date();
-  var pad = function(n){ return String(n).padStart(2, "0"); };
-  var updatedAt = now.getFullYear() + "-" + pad(now.getMonth()+1) + "-" + pad(now.getDate()) + " " + pad(now.getHours()) + ":" + pad(now.getMinutes());
-  var html = renderHtml(updatedAt).replace("__CSS_TEMPLATE__", CSS_TEMPLATE_JS).replace("__PAGE_JS__", PAGE_JS_SRC);
-  ghPut("schedule.json", JSON.stringify(SCHEDULE, null, 2) + "\n")
-    .then(function(){ return ghPut("config.json", JSON.stringify(CFG, null, 2) + "\n"); })
-    .then(function(){ return ghPut("index.html", html); })
-    .then(function(){ return ghPut("output/schedule.html", html); })
-    .then(function(){ alert("已新增直播间「" + room + "」，刷新后生效"); location.reload(); })
-    .catch(function(e){ alert("新增失败: " + e.message); });
-}
-
 function applyMobileView(){
   var mobile = window.matchMedia && window.matchMedia("(max-width:640px)").matches;
   document.querySelectorAll(".room-table").forEach(function(rt){
@@ -630,6 +577,55 @@ function applyMobileView(){
   });
 }
 
+// The public board and desktop cards use the same feed. Never refresh the editor in place.
+var loadingBoard = false;
+var lastBoardDay = todayISO();
+async function refreshBoard(){
+  if (loadingBoard || document.hidden || location.protocol === "file:") return;
+  loadingBoard = true;
+  var status = document.getElementById("board-status");
+  var controller = new AbortController();
+  var timeout = setTimeout(function(){ controller.abort(); }, 15000);
+  try {
+    var url = location.hostname === "kayn-qy.github.io"
+      ? "https://raw.githubusercontent.com/Kayn-QY/-/main/schedule.json"
+      : "schedule.json";
+    var response = await fetch(url, {cache:"no-store", signal:controller.signal});
+    if (!response.ok) throw Error("feed");
+    var data = await response.json();
+    var keys = Object.keys(data);
+    if (!keys.length || Array.isArray(data) || keys.some(function(k){
+      return !data[k] || typeof data[k] !== "object" || Array.isArray(data[k]) ||
+             Object.prototype.hasOwnProperty.call(Object.prototype,k);
+    })) throw Error("format");
+    if (lastBoardDay !== todayISO() || JSON.stringify(data) !== JSON.stringify(SCHEDULE) ||
+        JSON.stringify(keys) !== JSON.stringify(ROOMS)){
+      var current = document.querySelector(".sheet-tab.active");
+      var room = current && current.dataset.room;
+      if (lastBoardDay !== todayISO() && toISO(weekStart) === toISO(mondayOf(parseD(lastBoardDay)))) {
+        weekStart = mondayOf(bjNow());
+      }
+      lastBoardDay = todayISO();
+      SCHEDULE = data;
+      ROOMS = keys;
+      document.getElementById("sheet-bar").innerHTML = buildTabs();
+      document.querySelector(".hero-sub").textContent = keys.join(" · ") + " · 多直播间独立排班";
+      document.querySelector(".stats-wrap").innerHTML = keys.map(function(k){
+        return '<div class="stats" data-stats-for="' + esc(k) + '">' + buildStats(k) + '</div>';
+      }).join("");
+      renderAllTables();
+      switchRoom(keys.indexOf(room) >= 0 ? room : keys[0]);
+      updateRemind();
+    }
+    if (status) status.textContent = "上次检查 " + new Date().toLocaleTimeString("zh-CN",{hour12:false});
+  } catch (error) {
+    if (status) status.textContent = "同步暂不可用，保留上次排班";
+  } finally {
+    clearTimeout(timeout);
+    loadingBoard = false;
+  }
+}
+
 function initRoomPage(){
   // 打开/刷新页面时强制回到"本周"并重绘，避免停留在静态 HTML 生成的旧周
   weekStart = mondayOf(bjNow());
@@ -646,9 +642,12 @@ function initRoomPage(){
   if (!window.__mvBound) { window.__mvBound = true; window.addEventListener("resize", applyMobileView); }
   updateRemind();
   setInterval(updateRemind, 30000);
+  refreshBoard();
+  setInterval(refreshBoard, 60000);
+  document.addEventListener("visibilitychange", refreshBoard);
+  window.addEventListener("online",refreshBoard);
 }
 initRoomPage();
-
 </script>
 
 <script>
@@ -664,7 +663,7 @@ const ROLES = [
 ];
 const SLOT_ORDER = ["第1场","第2场","第3场","第4场","第5场","第6场"];
 const MARQUEE_ITEMS = ["Bilibili", "GitHub", "Vercel", "Figma", "Notion", "Slack"];
-const DEFAULT_ROOMS = ["7X","8X","9X","猎装","售后"];
+
 
 let schedule = {};
 let cfg = {};
@@ -698,14 +697,15 @@ function escapeHtml(s){
 }
 function jsSafe(o){ return JSON.stringify(o).replace(/</g, "\\u003c"); }
 
+let baseline = null;
 function migrateIfOld(data){
-  if (!data || typeof data !== "object") return { "7X": {}, "8X": {}, "9X": {}, "猎装": {}, "售后": {} };
   const keys = Object.keys(data);
-  const isOld = keys.length > 0 && keys.some(k => String(k).includes("-")) && !keys.some(k => DEFAULT_ROOMS.includes(k));
-  if (isOld) return { "7X": data, "8X": {}, "9X": {}, "猎装": {}, "售后": {} };
-  const out = Object.assign({}, data);
-  DEFAULT_ROOMS.forEach(r => { if (!out[r] || typeof out[r] !== "object") out[r] = {}; });
-  return out;
+  if (keys.length && keys.every(k => /^\d{4}-\d{2}-\d{2}$/.test(k))) return {"7X": data};
+  return data;
+}
+function roomKey(name){
+  return name.normalize("NFKC").replace(/\s+/gu,"").toLowerCase()
+    .replace(/^极氪(?=.)/,"").replace(/(?:官方)?直播间$/,"");
 }
 
 async function loadData(){
@@ -715,20 +715,20 @@ async function loadData(){
       fetch("config.json", {cache: "no-store"}),
     ]);
     if (!sRes.ok) throw new Error("schedule.json 加载失败: " + sRes.status);
-    schedule = migrateIfOld(await sRes.json());
-    if (cRes.ok) cfg = await cRes.json();
-    rooms = (cfg.rooms && cfg.rooms.length) ? cfg.rooms.slice() : Object.keys(schedule);
-    rooms = rooms.filter(r => r && r !== "__proto__" && r !== "constructor");
-    DEFAULT_ROOMS.forEach(r => { if (!rooms.includes(r)) rooms.push(r); });
-    if (!rooms.length) rooms = DEFAULT_ROOMS.slice();
+    if (!cRes.ok) throw new Error("config.json 加载失败");
+    const data = await sRes.json();
+    cfg = await cRes.json();
+    const source = migrateIfOld(data);
+    rooms = cfg.rooms || Object.keys(source);
+    if (!rooms.length || rooms.some(r => !r || Object.hasOwn(Object.prototype,r))) throw new Error("直播间配置异常");
+    baseline = JSON.stringify([data,cfg]);
+    rooms = rooms.slice();
+    schedule = Object.fromEntries(rooms.map(r => [r,source[r] || {}]));
     if (!rooms.includes(currentRoom)) currentRoom = rooms[0];
     displayDates = weekDates(thisMonday());
     selectedDate = "";
   } catch (e) {
-    schedule = { "7X": {}, "8X": {}, "9X": {}, "猎装": {}, "售后": {} };
-    rooms = DEFAULT_ROOMS.slice();
-    currentRoom = "7X";
-    displayDates = [];
+    $("btn-save").disabled = true;
     setStatus("数据加载失败（请确认是通过 https://kayn-qy.github.io/-/editor.html 访问）: " + e.message, true);
   }
 }
@@ -738,11 +738,11 @@ function renderRoomSwitch(){
   let html = '<span class="room-switch-label">直播间</span>';
   rooms.forEach(r => {
     const delBtn = rooms.length > 1
-      ? `<span class="room-tab-del" data-del-room="${escapeHtml(r)}" title="删除直播间">×</span>`
+      ? `<span class="room-tab-del" aria-label="删除直播间" data-del-room="${escapeHtml(r)}" title="删除直播间">×</span>`
       : "";
     html += `<button class="room-tab-editor${r === currentRoom ? " active" : ""}" data-room="${escapeHtml(r)}">${escapeHtml(r)}${delBtn}</button>`;
   });
-  html += '<button class="room-tab-add" id="btn-room-add" title="新增直播间">＋</button>';
+  html += '<button class="room-tab-add" id="btn-room-add" style="padding:0 12px;font-size:14px" title="新增直播间">＋ 新增直播间</button>';
   wrap.innerHTML = html;
 }
 
@@ -759,7 +759,10 @@ function addRoomEditor(){
   if (!name) return;
   const room = name.trim();
   if (!room) { setStatus("直播间名称不能为空", true); return; }
-  if (rooms.includes(room)) { setStatus("直播间「" + room + "」已存在", true); return; }
+  if (!/^[\p{L}\p{N} _·（）()&+\-]{1,40}$/u.test(room) || !roomKey(room) || Object.hasOwn(Object.prototype,room) || /^\d{4}-\d{2}-\d{2}$/.test(room)) {
+    setStatus("请输入有效的直播间名称（最多 40 个字符）",true); return;
+  }
+  if (rooms.some(r => roomKey(r) === roomKey(room))) { setStatus("直播间「" + room + "」已存在", true); return; }
   rooms.push(room);
   schedule[room] = {};
   currentRoom = room;
@@ -771,7 +774,7 @@ function addRoomEditor(){
 
 function deleteRoomEditor(room){
   if (rooms.length <= 1) { setStatus("至少保留一个直播间，无法删除", true); return; }
-  if (!confirm(`确认删除直播间「${room}」？将同时删除其全部排班数据并发布到线上。`)) return;
+  if (!confirm(`确认删除直播间「${room}」？保存并发布后将删除该直播间的全部排班，企业微信源表不变。`)) return;
   rooms = rooms.filter(r => r !== room);
   delete schedule[room];
   if (currentRoom === room) currentRoom = rooms[0];
@@ -779,8 +782,7 @@ function deleteRoomEditor(room){
   renderRoomSwitch();
   renderTable();
   bindCells();
-  setStatus("已删除直播间「" + room + "」，正在保存并发布…", false);
-  save();
+  setStatus("已删除直播间「" + room + "」，点击「保存并发布」后生效", false);
 }
 
 function renderTable(){
@@ -1130,7 +1132,7 @@ function buildStatsHtml(room){
   const arr = Object.keys(counter).map(n => `<span class="chip">主播 <b>${escapeHtml(n)}</b> × ${counter[n]} 场</span>`);
   if (arr.length) return arr.join("");
   return room === "问我我"
-    ? '<a class="chip chip-edit" href="editor.html" target="_blank">在线编辑</a>'
+    ? '<a class="chip chip-edit" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>'
     : '<span class="chip">今日暂无</span>';
 }
 
@@ -1304,7 +1306,7 @@ function renderHtml(updatedAt){
         <p class="hero-sub">${rooms.join(" · ")} · 多直播间独立排班</p>
         <div class="hero-actions">
           <a class="btn-primary" href="#schedule">查看排班</a>
-          <a class="btn-glass" href="editor.html" target="_blank">在线编辑</a>
+          <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>
         </div>
       </div>
       <aside class="hero-remind" id="reminder">
@@ -1324,9 +1326,14 @@ function renderHtml(updatedAt){
       <header class="card-head">
         <div>
           <h2>排班表</h2>
-          <p class="sub">数据更新 <time>${updatedAt}</time></p>
+          <p class="sub" id="board-status">页面生成 <time>${updatedAt}</time></p>
         </div>
         <div class="head-right">
+          <div class="week-nav">
+            <button class="week-btn" id="btn-prev-week">‹ 上周</button>
+            <span class="week-label" id="week-label"></span>
+            <button class="week-btn" id="btn-next-week">下周 ›</button>
+          </div>
           <div class="sheet-bar" id="sheet-bar">${tabs}</div>
           <div class="stats-wrap">${statsAll}</div>
         </div>
@@ -1356,32 +1363,38 @@ function setStatus(msg, isErr){
   el.textContent = msg;
   el.className = isErr ? "err" : "";
 }
-async function ghGetSha(path){
+// One commit keeps the editor, published pages and App feed consistent.
+async function publish(html){
   const token = getToken();
-  const r = await fetch(API + path, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) {
-    if (r.status === 404) return null;
-    throw new Error(`获取 ${path} 失败: HTTP ${r.status}`);
+  const root = API.replace(/contents\/$/,"");
+  async function request(path, body, method){
+    const res = await fetch(root + path, {
+      method: method || (body ? "POST" : "GET"), cache:"no-store",
+      headers:{Authorization:"Bearer " + token,"Content-Type":"application/json"},
+      body:body ? JSON.stringify(body) : undefined
+    });
+    if ([409,422].includes(res.status)) throw new Error("版本冲突，请刷新后重新编辑。");
+    if (!res.ok) throw new Error("发布失败 HTTP " + res.status + "，请检查仓库写入权限");
+    return res.json();
   }
-  const j = await r.json();
-  return j.sha || null;
-}
-async function ghPut(path, content){
-  const token = getToken();
-  const sha = await ghGetSha(path);
-  const body = { message: "在线编辑排班表", content: btoa(unescape(encodeURIComponent(content))) };
-  if (sha) body.sha = sha;
-  const r = await fetch(API + path, {
-    method: "PUT",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+  const head = await request("commits/main");
+  const files = ["schedule.json","config.json"];
+  const prior = await Promise.all(files.map(async path => {
+    const file = await request("contents/" + path + "?ref=" + head.sha);
+    const bytes = Uint8Array.from(atob(file.content), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }));
+  if (JSON.stringify(prior) !== baseline) throw new Error("线上排班已更新，请刷新页面后重新编辑，避免覆盖新数据。");
+  const entries = [...files,"index.html","output/schedule.html"];
+  const data = [schedule,cfg];
+  const contents = [...data.map(x => JSON.stringify(x,null,2)+"\n"),html,html];
+  const tree = await request("git/trees",{
+    base_tree:head.commit.tree.sha,
+    tree:entries.map((path,i)=>({path,mode:"100644",type:"blob",content:contents[i]}))
   });
-  if (!r.ok) {
-    let msg = `HTTP ${r.status}`;
-    try { const j = await r.json(); msg = (j.message || "") + (j.errors ? " " + JSON.stringify(j.errors) : ""); } catch(e){}
-    throw new Error(`更新 ${path} 失败: ${msg}`);
-  }
-  return true;
+  const commit = await request("git/commits",{message:"在线编辑排班及直播间",tree:tree.sha,parents:[head.sha]});
+  await request("git/refs/heads/main",{sha:commit.sha,force:false},"PATCH");
+  baseline = JSON.stringify(data);
 }
 
 async function save(){
@@ -1433,10 +1446,8 @@ async function save(){
   const btn = $("btn-save");
   btn.disabled = true;
   try {
-    await ghPut("schedule.json", JSON.stringify(schedule, null, 2) + "\n");
-    await ghPut("config.json", JSON.stringify(cfg, null, 2) + "\n");
-    await ghPut("index.html", html);
-    await ghPut("output/schedule.html", html);
+    document.querySelector("main")?.setAttribute("inert","");
+    await publish(html);
     setStatus("保存成功！GitHub Pages 约 1~2 分钟后自动更新，可点「返回首页」确认。", false);
   } catch (e) {
     setStatus(e.message, true);
@@ -1444,6 +1455,7 @@ async function save(){
       $("token-bar").style.display = "block";
     }
   } finally {
+    document.querySelector("main")?.removeAttribute("inert");
     btn.disabled = false;
   }
 }
@@ -1897,6 +1909,7 @@ function init(){
 
 (async function main(){
   await loadData();
+  if (!baseline) return;
   renderRoomSwitch();
   renderTable();
   bindCells();

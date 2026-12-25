@@ -372,7 +372,7 @@ function buildStats(room){
   var arr = Object.keys(counter).map(function(n){ return '<span class="chip">主播 <b>' + esc(n) + '</b> × ' + counter[n] + ' 场</span>'; });
   if (arr.length) return arr.join("");
   return room === "问我我"
-    ? '<a class="chip chip-edit" href="editor.html" target="_blank">在线编辑</a>'
+    ? '<a class="chip chip-edit" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>'
     : '<span class="chip">今日暂无</span>';
 }
 
@@ -521,7 +521,7 @@ function renderHtml(updatedAt){
   h += '      <div class="hero-eyebrow">Schedule Reminder · ZEEKR Daily Live</div>\n';
   h += '      <h1>极氪日播间排班</h1>\n';
   h += '      <p class="hero-sub">' + ROOMS.join(" · ") + ' · 多直播间独立排班</p>\n';
-  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">在线编辑</a>\n      </div>\n      </div>\n';
+  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>\n      </div>\n      </div>\n';
   h += '      <aside class="hero-remind" id="reminder">\n        <div class="hero-remind-head">\n          <span class="hero-remind-title">最近排班提醒</span>\n          <span class="hero-remind-badge">全部直播间</span>\n        </div>\n        ' + remindList + '\n      </aside>\n    </div>\n  </section>\n';
   h += '  ' + marquee + '\n';
   h += '  <div class="cards-grid">\n';
@@ -544,49 +544,6 @@ function switchRoom(room){
   document.querySelectorAll("[data-stats-for]").forEach(function(s){ s.style.display = (s.dataset.statsFor === room) ? "" : "none"; });
 }
 
-function ghGetSha(path){
-  var token = (localStorage.getItem("gh_token") || "").trim();
-  return fetch("https://api.github.com/repos/Kayn-QY/-/contents/" + path, { headers: { Authorization: "Bearer " + token } })
-    .then(function(r){ if (!r.ok) { if (r.status === 404) return null; throw new Error("获取 " + path + " 失败: HTTP " + r.status); } return r.json(); })
-    .then(function(j){ return j ? j.sha : null; });
-}
-function ghPut(path, content){
-  return ghGetSha(path).then(function(sha){
-    var body = { message: "在线编辑排班表", content: btoa(unescape(encodeURIComponent(content))) };
-    if (sha) body.sha = sha;
-    return fetch("https://api.github.com/repos/Kayn-QY/-/contents/" + path, {
-      method: "PUT",
-      headers: { Authorization: "Bearer " + (localStorage.getItem("gh_token") || "").trim(), "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    }).then(function(r){
-      if (!r.ok) { throw new Error("更新 " + path + " 失败: HTTP " + r.status); }
-    });
-  });
-}
-
-function addRoom(){
-  var name = prompt("输入新直播间名称：");
-  if (!name) return;
-  var room = name.trim();
-  if (!room) { alert("直播间名称不能为空"); return; }
-  if (ROOMS.indexOf(room) >= 0) { alert("直播间「" + room + "」已存在"); return; }
-  var token = (localStorage.getItem("gh_token") || "").trim();
-  if (!token) { alert("新增直播间需要 GitHub Token（请先在在线编辑器保存 Token 后重试）。"); window.open("editor.html", "_blank"); return; }
-  SCHEDULE[room] = {};
-  CFG.rooms = ROOMS.concat([room]);
-  ROOMS = CFG.rooms.slice();
-  var now = new Date();
-  var pad = function(n){ return String(n).padStart(2, "0"); };
-  var updatedAt = now.getFullYear() + "-" + pad(now.getMonth()+1) + "-" + pad(now.getDate()) + " " + pad(now.getHours()) + ":" + pad(now.getMinutes());
-  var html = renderHtml(updatedAt).replace("__CSS_TEMPLATE__", CSS_TEMPLATE_JS).replace("__PAGE_JS__", PAGE_JS_SRC);
-  ghPut("schedule.json", JSON.stringify(SCHEDULE, null, 2) + "\n")
-    .then(function(){ return ghPut("config.json", JSON.stringify(CFG, null, 2) + "\n"); })
-    .then(function(){ return ghPut("index.html", html); })
-    .then(function(){ return ghPut("output/schedule.html", html); })
-    .then(function(){ alert("已新增直播间「" + room + "」，刷新后生效"); location.reload(); })
-    .catch(function(e){ alert("新增失败: " + e.message); });
-}
-
 function applyMobileView(){
   var mobile = window.matchMedia && window.matchMedia("(max-width:640px)").matches;
   document.querySelectorAll(".room-table").forEach(function(rt){
@@ -605,6 +562,55 @@ function applyMobileView(){
   });
 }
 
+// The public board and desktop cards use the same feed. Never refresh the editor in place.
+var loadingBoard = false;
+var lastBoardDay = todayISO();
+async function refreshBoard(){
+  if (loadingBoard || document.hidden || location.protocol === "file:") return;
+  loadingBoard = true;
+  var status = document.getElementById("board-status");
+  var controller = new AbortController();
+  var timeout = setTimeout(function(){ controller.abort(); }, 15000);
+  try {
+    var url = location.hostname === "kayn-qy.github.io"
+      ? "https://raw.githubusercontent.com/Kayn-QY/-/main/schedule.json"
+      : "schedule.json";
+    var response = await fetch(url, {cache:"no-store", signal:controller.signal});
+    if (!response.ok) throw Error("feed");
+    var data = await response.json();
+    var keys = Object.keys(data);
+    if (!keys.length || Array.isArray(data) || keys.some(function(k){
+      return !data[k] || typeof data[k] !== "object" || Array.isArray(data[k]) ||
+             Object.prototype.hasOwnProperty.call(Object.prototype,k);
+    })) throw Error("format");
+    if (lastBoardDay !== todayISO() || JSON.stringify(data) !== JSON.stringify(SCHEDULE) ||
+        JSON.stringify(keys) !== JSON.stringify(ROOMS)){
+      var current = document.querySelector(".sheet-tab.active");
+      var room = current && current.dataset.room;
+      if (lastBoardDay !== todayISO() && toISO(weekStart) === toISO(mondayOf(parseD(lastBoardDay)))) {
+        weekStart = mondayOf(bjNow());
+      }
+      lastBoardDay = todayISO();
+      SCHEDULE = data;
+      ROOMS = keys;
+      document.getElementById("sheet-bar").innerHTML = buildTabs();
+      document.querySelector(".hero-sub").textContent = keys.join(" · ") + " · 多直播间独立排班";
+      document.querySelector(".stats-wrap").innerHTML = keys.map(function(k){
+        return '<div class="stats" data-stats-for="' + esc(k) + '">' + buildStats(k) + '</div>';
+      }).join("");
+      renderAllTables();
+      switchRoom(keys.indexOf(room) >= 0 ? room : keys[0]);
+      updateRemind();
+    }
+    if (status) status.textContent = "上次检查 " + new Date().toLocaleTimeString("zh-CN",{hour12:false});
+  } catch (error) {
+    if (status) status.textContent = "同步暂不可用，保留上次排班";
+  } finally {
+    clearTimeout(timeout);
+    loadingBoard = false;
+  }
+}
+
 function initRoomPage(){
   // 打开/刷新页面时强制回到"本周"并重绘，避免停留在静态 HTML 生成的旧周
   weekStart = mondayOf(bjNow());
@@ -621,6 +627,10 @@ function initRoomPage(){
   if (!window.__mvBound) { window.__mvBound = true; window.addEventListener("resize", applyMobileView); }
   updateRemind();
   setInterval(updateRemind, 30000);
+  refreshBoard();
+  setInterval(refreshBoard, 60000);
+  document.addEventListener("visibilitychange", refreshBoard);
+  window.addEventListener("online",refreshBoard);
 }
 initRoomPage();
 """
@@ -639,24 +649,15 @@ def load_schedule():
 
 
 def migrate_schedule(schedule):
-    """旧结构 {date: {...}} → {"7X": {...}}，并补齐默认直播间"""
     if not isinstance(schedule, dict):
-        return {r: {} for r in DEFAULT_ROOMS}
-    keys = list(schedule.keys())
-    is_old = bool(keys) and any("-" in k for k in keys) and not any(k in DEFAULT_ROOMS for k in keys)
-    if is_old:
-        return {"7X": schedule, "8X": {}, "9X": {}, "猎装": {}, "售后": {}}
-    result = dict(schedule)
-    for r in DEFAULT_ROOMS:
-        result.setdefault(r, {})
-    return result
+        raise ValueError("排班数据格式错误")
+    if schedule and all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", k) for k in schedule):
+        return {"7X": schedule}
+    return dict(schedule)
 
 
 def rooms_of(cfg, schedule):
-    rooms = cfg.get("rooms") or []
-    if not rooms:
-        rooms = [r for r in DEFAULT_ROOMS if r in schedule] or DEFAULT_ROOMS
-    return rooms
+    return cfg.get("rooms") or list(schedule) or DEFAULT_ROOMS
 
 
 def current_week_dates():
@@ -726,7 +727,7 @@ def build_stats_html(data, room):
             f'<span class="chip">主播 <b>{name}</b> × {cnt} 场</span>' for name, cnt in counter.most_common()
         )
     if room == "问我我":
-        return '<a class="chip chip-edit" href="editor.html" target="_blank">在线编辑</a>'
+        return '<a class="chip chip-edit" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>'
     return '<span class="chip">今日暂无</span>'
 
 
@@ -863,6 +864,7 @@ def render_html(schedule, cfg):
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     schedule = migrate_schedule(schedule)
     rooms = rooms_of(cfg, schedule)
+    schedule = {r: schedule.get(r, {}) for r in rooms}
     dates = current_week_dates()
     updated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -919,7 +921,7 @@ def render_html(schedule, cfg):
         <p class="hero-sub">{" · ".join(rooms)} · 多直播间独立排班</p>
         <div class="hero-actions">
           <a class="btn-primary" href="#schedule">查看排班</a>
-          <a class="btn-glass" href="editor.html" target="_blank">在线编辑</a>
+          <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>
         </div>
       </div>
       <aside class="hero-remind" id="reminder">
@@ -941,7 +943,7 @@ def render_html(schedule, cfg):
       <header class="card-head">
         <div>
           <h2>排班表</h2>
-          <p class="sub">数据更新 <time>{updated_at}</time></p>
+          <p class="sub" id="board-status">页面生成 <time>{updated_at}</time></p>
         </div>
         <div class="head-right">
           <div class="week-nav">
