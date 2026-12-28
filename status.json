@@ -1,12 +1,12 @@
 {
-  "checked": "2026-12-28T12:36:00+08:00",
-  "revision": "bfdad55a65e1f863f903a9fbfbe20404af719f28",
+  "checked": "2026-12-28T12:37:44+08:00",
+  "revision": "1a6422097d83ea6224a3215440efaca589b0436d",
   "rooms": {
     "7X": {
       "request": "",
       "binding": "",
-      "code": "load",
-      "protected": 0,
+      "code": "ok",
+      "protected": 2,
       "candidates": [
         "猎装官方直播间",
         "7X官方直播间",
@@ -16,13 +16,13 @@
         "TK-澳洲"
       ],
       "sheet": "7X官方直播间",
-      "success": "2026-12-28T11:48:47+08:00"
+      "success": "2026-12-28T12:37:40+08:00"
     },
     "8X": {
       "request": "",
       "binding": "",
-      "code": "load",
-      "protected": 0,
+      "code": "ok",
+      "protected": 2,
       "candidates": [
         "猎装官方直播间",
         "7X官方直播间",
@@ -32,12 +32,12 @@
         "TK-澳洲"
       ],
       "sheet": "8X官方直播间",
-      "success": "2026-12-28T11:48:47+08:00"
+      "success": "2026-12-28T12:37:40+08:00"
     },
     "9X": {
       "request": "",
       "binding": "",
-      "code": "load",
+      "code": "ok",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -48,12 +48,12 @@
         "TK-澳洲"
       ],
       "sheet": "9X官方直播间",
-      "success": "2026-12-28T11:48:47+08:00"
+      "success": "2026-12-28T12:37:40+08:00"
     },
     "猎装": {
       "request": "",
       "binding": "",
-      "code": "load",
+      "code": "ok",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -64,12 +64,12 @@
         "TK-澳洲"
       ],
       "sheet": "猎装官方直播间",
-      "success": "2026-12-28T11:48:47+08:00"
+      "success": "2026-12-28T12:37:40+08:00"
     },
     "009光辉": {
       "request": "cc34d4e7-2197-4528-8f2f-4b509bb88d86",
       "binding": "",
-      "code": "load",
+      "code": "ok",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -80,7 +80,7 @@
         "TK-澳洲"
       ],
       "sheet": "009官方直播间",
-      "success": "2026-12-28T11:48:47+08:00"
+      "success": "2026-12-28T12:37:40+08:00"
     }
   }
 }
