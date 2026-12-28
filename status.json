@@ -1,6 +1,6 @@
 {
-  "checked": "2026-12-28T18:43:04+08:00",
-  "revision": "d7ac19be9032188e1a82ca1edffe87ecea8d10da",
+  "checked": "2026-12-28T19:09:23+08:00",
+  "revision": "36b8fc028f778f17ef8cd39ff2a5035e78895c83",
   "rooms": {
     "7X": {
       "request": "",
@@ -16,13 +16,13 @@
         "TK-澳洲"
       ],
       "sheet": "7X官方直播间",
-      "success": "2026-12-28T18:43:04+08:00"
+      "success": "2026-12-28T19:09:19+08:00"
     },
     "8X": {
       "request": "",
       "binding": "",
-      "code": "incomplete",
-      "protected": 0,
+      "code": "ok",
+      "protected": 2,
       "candidates": [
         "猎装官方直播间",
         "7X官方直播间",
@@ -32,12 +32,12 @@
         "TK-澳洲"
       ],
       "sheet": "8X官方直播间",
-      "success": "2026-12-28T17:42:11+08:00"
+      "success": "2026-12-28T19:09:19+08:00"
     },
     "9X": {
       "request": "",
       "binding": "",
-      "code": "load",
+      "code": "ok",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -48,12 +48,12 @@
         "TK-澳洲"
       ],
       "sheet": "9X官方直播间",
-      "success": "2026-12-28T17:42:11+08:00"
+      "success": "2026-12-28T19:09:19+08:00"
     },
     "猎装": {
       "request": "",
       "binding": "",
-      "code": "load",
+      "code": "ok",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -64,12 +64,12 @@
         "TK-澳洲"
       ],
       "sheet": "猎装官方直播间",
-      "success": "2026-12-28T17:42:11+08:00"
+      "success": "2026-12-28T19:09:19+08:00"
     },
     "009光辉": {
       "request": "cc34d4e7-2197-4528-8f2f-4b509bb88d86",
       "binding": "",
-      "code": "load",
+      "code": "ok",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -80,7 +80,7 @@
         "TK-澳洲"
       ],
       "sheet": "009官方直播间",
-      "success": "2026-12-28T17:42:11+08:00"
+      "success": "2026-12-28T19:09:19+08:00"
     }
   }
 }
