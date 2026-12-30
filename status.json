@@ -1,5 +1,5 @@
 {
-  "checked": "2026-12-30T16:07:03+08:00",
+  "checked": "2026-12-30T17:07:27+08:00",
   "revision": "15ee1985cb767e541acc5f3b9774ec6c9ce452c9",
   "rooms": {
     "7X": {
@@ -16,7 +16,7 @@
         "TK-澳洲"
       ],
       "sheet": "7X官方直播间",
-      "success": "2026-12-30T16:06:58+08:00"
+      "success": "2026-12-30T17:07:27+08:00"
     },
     "8X": {
       "request": "",
@@ -32,12 +32,12 @@
         "TK-澳洲"
       ],
       "sheet": "8X官方直播间",
-      "success": "2026-12-30T16:06:58+08:00"
+      "success": "2026-12-30T17:07:27+08:00"
     },
     "9X": {
       "request": "",
       "binding": "",
-      "code": "ok",
+      "code": "load",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -53,7 +53,7 @@
     "猎装": {
       "request": "",
       "binding": "",
-      "code": "ok",
+      "code": "load",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
@@ -69,7 +69,7 @@
     "009光辉": {
       "request": "cc34d4e7-2197-4528-8f2f-4b509bb88d86",
       "binding": "",
-      "code": "ok",
+      "code": "load",
       "protected": 0,
       "candidates": [
         "猎装官方直播间",
