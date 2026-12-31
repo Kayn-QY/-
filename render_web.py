@@ -71,17 +71,23 @@ body{
 .hero-inner{flex:0 0 auto;font-family:var(--font-display);color:#fff;min-width:0}
 .hero-eyebrow{font-size:13px;color:var(--peach);font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;text-shadow:0 1px 8px rgba(0,0,0,.2)}
 .hero h1{font-size:clamp(30px,4.6vw,46px);font-weight:700;line-height:1.1;max-width:560px;text-shadow:0 2px 20px rgba(0,0,0,.25)}
-.hero-sub{margin-top:14px;font-size:15px;font-family:var(--font-sans);color:rgba(255,255,255,.85);max-width:520px;text-shadow:0 1px 10px rgba(0,0,0,.2)}
-.app-downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:410px;margin-top:18px;font:500 12px/1.5 var(--font-sans);color:#fff}
-.app-downloads .platform{display:flex;align-items:flex-start;flex-direction:column;min-width:0}
-.app-downloads a{display:inline-flex;align-items:center;gap:6px;color:#fff;min-height:26px;text-underline-offset:4px}
-.app-downloads .app-download{font-weight:600;font-size:14px;color:var(--peach);text-decoration:none;min-height:32px}
-.app-downloads .app-download:hover,.app-downloads .install-help:hover{color:#fff;text-decoration:underline}
-.app-downloads a:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
-.app-downloads span{color:rgba(255,255,255,.86)}
-@media(max-width:440px){.app-downloads{gap:8px;font-size:11px;margin-top:12px}.app-downloads .app-download{font-size:13px;gap:4px}.hero .hero-remind{min-width:0}}
-@media(max-width:335px){.app-downloads{grid-template-columns:1fr}}
-.hero-actions{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap;font-family:var(--font-sans)}
+.hero-actions{margin-top:23px;display:flex;gap:12px;flex-wrap:wrap;font-family:var(--font-sans)}
+.hero-actions>a{font-weight:600;white-space:nowrap}
+.app-downloads{display:grid;grid-template-columns:max-content max-content;gap:0 22px;width:fit-content;max-width:100%;margin-top:19px;border-top:1px solid rgba(255,255,255,.2);padding-top:10px;font:600 14px/1.5 var(--font-sans)}
+.app-downloads .app-download{display:inline-flex;align-items:center;justify-self:start;gap:6px;min-height:36px;color:var(--peach);text-decoration:none;white-space:nowrap;text-underline-offset:4px}
+.app-downloads .app-download:hover{color:#fff;text-decoration:underline}
+.app-downloads .app-download:focus-visible,.hero-actions>a:focus-visible{outline:2px solid var(--peach);outline-offset:3px}
+@media(min-width:1025px){.hero-inner{width:349px}}
+@media(max-width:440px){
+  .hero .hero-remind{min-width:0}
+  .hero-eyebrow{font-size:clamp(10px,2.8vw,12px)}
+  .hero-actions{margin-top:18px;gap:10px}
+  .hero-actions>a{padding-inline:18px}
+  .app-downloads{margin-top:15px;column-gap:14px;font-size:13px;padding-top:8px}
+  .app-downloads .app-download{gap:4px;min-height:38px}
+}
+@media(max-width:359px){.app-downloads{font-size:12px;column-gap:8px}}
+@media(max-width:329px){.app-downloads{grid-template-columns:1fr}}
 /* 紧凑提醒卡片 - 全直播间 */
 .hero-remind{
   flex:1 1 440px;min-width:320px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);
@@ -139,12 +145,6 @@ body{
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);text-decoration:none;transition:background .2s;
 }
 .btn-glass:hover{background:rgba(255,255,255,.28)}
-.hero-actions{column-gap:8px;row-gap:10px}
-.hero-actions>a{padding-inline:13px;white-space:nowrap}
-.hero-actions .monitor-auth{font-weight:600}
-.hero-actions .monitor-auth:focus-visible{outline:2px solid var(--peach);outline-offset:3px}
-@media(min-width:361px) and (max-width:410px){.hero-actions>a{padding-inline:clamp(5px,calc((100vw - 328px)/6),13px)}}
-@media(max-width:319px){.hero-actions>a{padding-inline:6px}}
 /* 跑马灯 */
 .marquee{
   margin-top:24px;overflow:hidden;position:relative;border-radius:18px;padding:14px 0;
@@ -281,15 +281,15 @@ tbody tr:hover td{background:rgba(255,255,255,.72)}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:1024px){
-  .cards-grid{grid-template-columns:1fr}
+  .cards-grid{grid-template-columns:minmax(0,1fr)}
   .content{padding:72px 18px 48px}
   .hero-body{flex-direction:column;align-items:stretch}
-  .hero-remind{width:100%}
+  .hero-remind{width:100%;flex:0 0 auto}
 }
 @media (max-width:640px){
   .hero-body{padding:28px 14px}
   .hero-inner{padding:0;width:100%}
-  .hero h1{font-size:clamp(46px,18.4vw,69px)}
+  .hero h1{font-size:clamp(28px,10.5vw,46px)}
   .hero-remind{padding:14px 14px}
   .hero-remind-item{padding:5px 8px}
   .glass-card{padding:18px 14px;border-radius:20px;width:100%}
@@ -409,7 +409,7 @@ function buildStats(room){
   var arr = Object.keys(counter).map(function(n){ return '<span class="chip">主播 <b>' + esc(n) + '</b> × ' + counter[n] + ' 场</span>'; });
   if (arr.length) return arr.join("");
   return room === "问我我"
-    ? '<a class="chip chip-edit" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>'
+    ? '<a class="chip chip-edit" href="https://kayn-qy.github.io/-/editor.html" target="_blank" rel="noopener noreferrer">编辑排班表</a>'
     : '<span class="chip">今日暂无</span>';
 }
 
@@ -701,8 +701,7 @@ function renderHtml(updatedAt){
   h += '  <section class="hero" id="top">\n    <div class="hero-body">\n      <div class="hero-inner">\n';
   h += '      <div class="hero-eyebrow">Schedule Reminder · ZEEKR Daily Live</div>\n';
   h += '      <h1>极氪日播间排班</h1>\n';
-  h += '      <p class="hero-sub">' + ROOMS.join(" · ") + ' · 多直播间独立排班</p>\n';
-  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>\n        <a class="btn-glass monitor-auth" href="https://zeekr-alerts-qy.sillyfig3.chatgpt.site/authorize" target="_blank" rel="noopener noreferrer">监看授权</a>\n      </div>\n      <div class="app-downloads" role="group" aria-label="下载极氪排班卡"><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Windows 版</a><span>Windows 11 x64 · v1.3.0</span><a class="install-help" aria-label="Windows 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.3.0</span><a class="install-help" aria-label="Mac 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div></div>\n      </div>\n';
+  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="https://kayn-qy.github.io/-/editor.html" target="_blank" rel="noopener noreferrer">编辑排班表</a>\n        <a class="btn-glass monitor-auth" href="https://zeekr-alerts-qy.sillyfig3.chatgpt.site/authorize" target="_blank" rel="noopener noreferrer">监看授权</a>\n      </div>\n      <div class="app-downloads" role="group" aria-label="下载应用">\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe" aria-label="下载排班卡 Windows 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Windows 版</a>\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg" aria-label="下载排班卡 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Mac 版</a>\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.2/Zeekr-Monitor-1.5.2-arm64.dmg" aria-label="下载极氪监看 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>极氪监看 Mac 版</a>\n      </div>\n      </div>\n';
   h += '      <aside class="hero-remind" id="reminder">\n        <div class="hero-remind-head">\n          <span class="hero-remind-title">最近排班提醒</span>\n          <div class="room-alerts" aria-live="polite" aria-atomic="true"></div>\n          <span class="hero-remind-badge">全部直播间</span>\n        </div>\n        ' + remindList + '\n      </aside>\n    </div>\n  </section>\n';
   h += '  ' + marquee + '\n';
   h += '  <div class="cards-grid">\n';
@@ -775,7 +774,6 @@ async function refreshBoard(){
       SCHEDULE = data;
       ROOMS = keys;
       document.getElementById("sheet-bar").innerHTML = buildTabs();
-      document.querySelector(".hero-sub").textContent = keys.join(" · ") + " · 多直播间独立排班";
       document.querySelector(".stats-wrap").innerHTML = keys.map(function(k){
         return '<div class="stats" data-stats-for="' + esc(k) + '">' + buildStats(k) + '</div>';
       }).join("");
@@ -916,7 +914,7 @@ def build_stats_html(data, room):
             f'<span class="chip">主播 <b>{escape(name)}</b> × {cnt} 场</span>' for name, cnt in counter.most_common()
         )
     if room == "问我我":
-        return '<a class="chip chip-edit" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>'
+        return '<a class="chip chip-edit" href="https://kayn-qy.github.io/-/editor.html" target="_blank" rel="noopener noreferrer">编辑排班表</a>'
     return '<span class="chip">今日暂无</span>'
 
 
@@ -1107,13 +1105,15 @@ def render_html(schedule, cfg):
       <div class="hero-inner">
         <div class="hero-eyebrow">Schedule Reminder · ZEEKR Daily Live</div>
         <h1>极氪日播间排班</h1>
-        <p class="hero-sub">{" · ".join(rooms)} · 多直播间独立排班</p>
         <div class="hero-actions">
-          <a class="btn-primary" href="#schedule">查看排班</a>
-          <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>
+          <a class="btn-primary" href="https://kayn-qy.github.io/-/editor.html" target="_blank" rel="noopener noreferrer">编辑排班表</a>
           <a class="btn-glass monitor-auth" href="https://zeekr-alerts-qy.sillyfig3.chatgpt.site/authorize" target="_blank" rel="noopener noreferrer">监看授权</a>
         </div>
-        <div class="app-downloads" role="group" aria-label="下载极氪排班卡"><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Windows 版</a><span>Windows 11 x64 · v1.3.0</span><a class="install-help" aria-label="Windows 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.3.0</span><a class="install-help" aria-label="Mac 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div></div>
+        <div class="app-downloads" role="group" aria-label="下载应用">
+          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe" aria-label="下载排班卡 Windows 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Windows 版</a>
+          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg" aria-label="下载排班卡 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Mac 版</a>
+          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.2/Zeekr-Monitor-1.5.2-arm64.dmg" aria-label="下载极氪监看 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>极氪监看 Mac 版</a>
+        </div>
       </div>
       <aside class="hero-remind" id="reminder">
         <div class="hero-remind-head">
