@@ -1,6 +1,6 @@
 # 极氪排班卡
 
-[查看直播排班](https://kayn-qy.github.io/-/) · [在线编辑与绑定工作表](https://kayn-qy.github.io/-/editor.html)
+[查看直播排班](https://kayn-qy.github.io/-/) · [在线编辑与绑定工作表](https://kayn-qy.github.io/-/editor.html) · [监看授权](https://zeekr-alerts-qy.sillyfig3.chatgpt.site/authorize)
 
 | 电脑系统 | 下载安装包 | 版本说明与校验值 |
 | --- | --- | --- |
