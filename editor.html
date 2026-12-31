@@ -490,6 +490,150 @@ function countdownText(start){
   var d = Math.floor(h / 24);
   return d + "天后";
 }
+// 巡查与排班独立刷新。公开端只读，任何请求都不携带登录凭据。
+var ALERT_URL = "https://zeekr-alerts-qy.sillyfig3.chatgpt.site/api/alerts";
+var monitorState = {online:null, events:[]};
+var alertFailures = 0;
+var loadingAlerts = false;
+
+function readAlerts(data){
+  if (!data || typeof data.online !== "boolean" || !Number.isSafeInteger(data.now) ||
+      !Array.isArray(data.events)) throw Error("alerts");
+  if (!data.online) return {online:false, events:[]};
+  var events = data.events.filter(function(ev){
+    if (!ev || typeof ev.id !== "string" || !/^[0-9a-f]{32}$/.test(ev.id) ||
+        !Number.isSafeInteger(ev.startedAt) || typeof ev.room !== "string" || !ev.room.trim() || Array.from(ev.room).length > 40 ||
+        typeof ev.label !== "string" || !ev.label.trim() || Array.from(ev.label).length > 64 ||
+        !["active", "recovered", "stopped"].includes(ev.status) ||
+        (ev.status === "active" ? ev.endedAt != null : !Number.isSafeInteger(ev.endedAt) || ev.endedAt < ev.startedAt)) throw Error("event");
+    return ev.status === "active" || data.now - ev.endedAt < 60000;
+  });
+  events.sort(function(a,b){
+    return Number(b.status === "active") - Number(a.status === "active") ||
+      (b.endedAt || b.startedAt) - (a.endedAt || a.startedAt) ||
+      b.startedAt - a.startedAt || Number(b.status === "stopped") - Number(a.status === "stopped");
+  });
+  return {online:true, events:events};
+}
+
+// 同一房间、同一状态并为一行。再次异常时，不再显示该项上一次的恢复。
+function alertGroups(events){
+  var groups = new Map(), seen = new Set();
+  events.forEach(function(ev){
+    var key = JSON.stringify([ev.room, ev.code || ev.label]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    var id = JSON.stringify([ev.room, ev.status]);
+    if (!groups.has(id)) groups.set(id, {room:ev.room, status:ev.status, labels:[]});
+    groups.get(id).labels.push(ev.label);
+  });
+  return Array.from(groups.values());
+}
+
+var alertCycle = [];
+var currentAlert = null;
+var rotationTimer = null;
+
+function makeAlert(group){
+  var el = document.createElement("span");
+  el.className = "room-alert";
+  el.dataset.alertRoom = group.room;
+  el.dataset.alertStatus = group.status;
+  var reasons = group.labels.join("、");
+  var room = group.room.includes("直播间") ? group.room : group.room + " 直播间";
+  var suffix = {active:"出现" + reasons + "异常", recovered:reasons + "已恢复",
+                stopped:reasons + "巡查已停止，未确认恢复"}[group.status];
+  var brief = {active:reasons + "异常", recovered:reasons + "已恢复", stopped:"停巡，未确认恢复"}[group.status];
+  if (group.status === "offline"){
+    el.title = "监看未连接，暂时无法确认直播状态";
+    el.dataset.brief = el.textContent = "监看未连接";
+  } else {
+    el.title = el.textContent = room + suffix;
+    el.dataset.brief = group.room + " " + brief;
+  }
+  el.setAttribute("aria-label", el.title);
+  return el;
+}
+
+function fitAlert(){
+  var el = currentAlert;
+  if (!el) return;
+  el.textContent = el.title;
+  if (el.dataset.alertStatus === "offline" || el.scrollWidth > el.clientWidth){
+    el.textContent = el.dataset.brief;
+  }
+  el.scrollLeft = 0;
+}
+
+function showAlert(el){
+  if (currentAlert) currentAlert.classList.remove("is-current");
+  currentAlert = el || null;
+  if (currentAlert){
+    currentAlert.classList.add("is-current");
+    fitAlert();
+  }
+}
+
+function rotateAlert(){
+  if (document.hidden || alertCycle.length < 2) return;
+  showAlert(alertCycle[(alertCycle.indexOf(currentAlert) + 1) % alertCycle.length]);
+}
+
+function renderMonitor(previous){
+  var card = document.getElementById("reminder");
+  if (!card) return;
+  var messages = card.querySelector(".room-alerts");
+  messages.dataset.monitor = monitorState.online === null ? "loading" : monitorState.online ? "online" : "offline";
+  var groups = alertGroups(monitorState.events);
+  if (monitorState.online === false) groups.push({status:"offline",room:"",labels:[]});
+  var nodes = groups.map(makeAlert);
+  var active = nodes.filter(function(el){ return el.dataset.alertStatus === "active"; });
+  card.classList.toggle("has-alert", active.length > 0);
+  messages.replaceChildren.apply(messages, nodes);
+  // 所有房间都留在 DOM。出现新异常立即显示，持续异常轮播时不穿插恢复状态。
+  alertCycle = active.length ? active : nodes;
+  var known = new Set((previous || []).filter(function(ev){return ev.status === "active";})
+                                      .map(function(ev){return ev.id;}));
+  var newest = monitorState.events.find(function(ev){return ev.status === "active" && !known.has(ev.id);});
+  var preferred = newest ? newest.room : currentAlert && currentAlert.dataset.alertRoom;
+  var next = alertCycle.find(function(el){return el.dataset.alertRoom === preferred;});
+  if (rotationTimer !== null && (newest || alertCycle.length < 2)){
+    clearInterval(rotationTimer);
+    rotationTimer = null;
+  }
+  showAlert(next || alertCycle[0]);
+  if (rotationTimer === null && alertCycle.length > 1){
+    rotationTimer = setInterval(rotateAlert, 2400);
+  }
+}
+
+async function refreshAlerts(){
+  if (document.hidden || loadingAlerts || !/^https?:$/.test(location.protocol)) return;
+  loadingAlerts = true;
+  var controller = new AbortController();
+  var timeout = setTimeout(function(){ controller.abort(); }, 4500);
+  var next;
+  try {
+    var response = await fetch(ALERT_URL, {method:"GET", cache:"no-store", credentials:"omit",
+      redirect:"error", mode:"cors", referrerPolicy:"no-referrer", signal:controller.signal});
+    if (!response.ok) throw Error("alerts");
+    next = readAlerts(await response.json());
+    alertFailures = 0;
+  } catch (error) {
+    if (++alertFailures < 2) return;
+    next = {online:false,events:[]};
+  } finally {
+    clearTimeout(timeout);
+    loadingAlerts = false;
+  }
+  // 心跳变化不重建排班列表，告警只在发生、解除或连接状态变化时重绘。
+  if (JSON.stringify(next) !== JSON.stringify(monitorState)){
+    var previous = monitorState.events;
+    monitorState = next;
+    renderMonitor(previous);
+  }
+}
+
 function buildRemind(){
   var items = [];
   ROOMS.forEach(function(room){
@@ -566,8 +710,8 @@ function renderHtml(updatedAt){
   h += '      <div class="hero-eyebrow">Schedule Reminder · ZEEKR Daily Live</div>\n';
   h += '      <h1>极氪日播间排班</h1>\n';
   h += '      <p class="hero-sub">' + ROOMS.join(" · ") + ' · 多直播间独立排班</p>\n';
-  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>\n      </div>\n      <div class="app-downloads" role="group" aria-label="下载极氪排班卡"><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.2.0/Zeekr-Schedule-1.2.0-Windows-x64-Setup.exe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Windows 版</a><span>Windows 11 x64 · v1.2.0</span><a class="install-help" aria-label="Windows 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.2.0" target="_blank" rel="noopener">安装说明</a></div><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.2.1/Zeekr-Schedule-1.2.1-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.2.1</span><a class="install-help" aria-label="Mac 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.2.1" target="_blank" rel="noopener">安装说明</a></div></div>\n      </div>\n';
-  h += '      <aside class="hero-remind" id="reminder">\n        <div class="hero-remind-head">\n          <span class="hero-remind-title">最近排班提醒</span>\n          <span class="hero-remind-badge">全部直播间</span>\n        </div>\n        ' + remindList + '\n      </aside>\n    </div>\n  </section>\n';
+  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="#schedule">查看排班</a>\n        <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>\n      </div>\n      <div class="app-downloads" role="group" aria-label="下载极氪排班卡"><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Windows 版</a><span>Windows 11 x64 · v1.3.0</span><a class="install-help" aria-label="Windows 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.3.0</span><a class="install-help" aria-label="Mac 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div></div>\n      </div>\n';
+  h += '      <aside class="hero-remind" id="reminder">\n        <div class="hero-remind-head">\n          <span class="hero-remind-title">最近排班提醒</span>\n          <div class="room-alerts" aria-live="polite" aria-atomic="true"></div>\n          <span class="hero-remind-badge">全部直播间</span>\n        </div>\n        ' + remindList + '\n      </aside>\n    </div>\n  </section>\n';
   h += '  ' + marquee + '\n';
   h += '  <div class="cards-grid">\n';
   h += '    <section class="glass-card" id="schedule">\n      <header class="card-head">\n';
@@ -676,6 +820,14 @@ function initRoomPage(){
   setInterval(refreshBoard, 60000);
   document.addEventListener("visibilitychange", refreshBoard);
   window.addEventListener("online",refreshBoard);
+  if (/^https?:$/.test(location.protocol)){
+    renderMonitor();
+    window.addEventListener("resize", fitAlert);
+    refreshAlerts();
+    setInterval(refreshAlerts, 2000);
+    document.addEventListener("visibilitychange", refreshAlerts);
+    window.addEventListener("online", refreshAlerts);
+  }
 }
 initRoomPage();
 </script>
@@ -1137,6 +1289,27 @@ body{
 .hero-remind-slot{font-size:12px;font-weight:600;color:#0a1b33;white-space:nowrap}
 .hero-remind-name{font-size:11.5px;color:var(--clay);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hero-remind-name.off{color:var(--text-muted);font-weight:500}
+/* 静态标题和徽标确定行高，绝对定位的单条提示仅占用两者之间的空白。 */
+.hero-remind-head > .hero-remind-title,.hero-remind-head > .hero-remind-badge{flex:none;white-space:nowrap}
+.room-alerts{flex:1 1 0;min-width:0;align-self:stretch;position:relative;margin-inline:6px;overflow:hidden}
+.room-alert{
+  display:none;position:absolute;inset:0;white-space:nowrap;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;text-align:center;align-content:center;font:700 12px/1.2 var(--font-sans);
+  color:#ffbaba;text-shadow:0 1px 3px #51000c,0 0 1px #51000c
+}
+.room-alert::-webkit-scrollbar{display:none}
+.room-alert.is-current{display:block}
+.room-alert[data-alert-status="recovered"]{color:#c1ffe1;text-shadow:0 1px 3px #073e28}
+.room-alert[data-alert-status="stopped"],.room-alert[data-alert-status="offline"]{color:#ffe1ac;text-shadow:0 1px 3px #53310a}
+@media(max-width:480px){.room-alert{font-size:11px}.room-alerts{margin-inline:4px}}
+#reminder.has-alert{
+  border-color:#ff8187;outline:2px solid #ff5b60;
+  animation:monitor-pulse 1s ease-in-out infinite
+}
+@keyframes monitor-pulse{
+  0%,100%{outline-color:rgba(255,74,81,.5);box-shadow:0 0 0 2px rgba(237,33,53,.12)}
+  50%{outline-color:#ff4852;box-shadow:0 0 0 5px rgba(234,31,51,.24),0 0 22px rgba(232,41,54,.38)}
+}
 .hero-remind-time{font-size:11px;color:var(--text-muted);white-space:nowrap;margin-left:auto}
 .remind-empty{
   margin-top:12px;background:rgba(255,255,255,.4);border:1px dashed rgba(255,255,255,.7);border-radius:16px;
@@ -1514,11 +1687,12 @@ function renderHtml(updatedAt){
           <a class="btn-primary" href="#schedule">查看排班</a>
           <a class="btn-glass" href="editor.html" target="_blank">编辑排班 · 增删直播间</a>
         </div>
-        <div class="app-downloads" role="group" aria-label="下载极氪排班卡"><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.2.0/Zeekr-Schedule-1.2.0-Windows-x64-Setup.exe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Windows 版</a><span>Windows 11 x64 · v1.2.0</span><a class="install-help" aria-label="Windows 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.2.0" target="_blank" rel="noopener">安装说明</a></div><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.2.1/Zeekr-Schedule-1.2.1-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.2.1</span><a class="install-help" aria-label="Mac 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.2.1" target="_blank" rel="noopener">安装说明</a></div></div>
+        <div class="app-downloads" role="group" aria-label="下载极氪排班卡"><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Windows 版</a><span>Windows 11 x64 · v1.3.0</span><a class="install-help" aria-label="Windows 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div><div class="platform"><a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Mac 版</a><span>Apple 芯片 · v1.3.0</span><a class="install-help" aria-label="Mac 安装说明" href="https://github.com/Kayn-QY/-/releases/tag/v1.3.0" target="_blank" rel="noopener">安装说明</a></div></div>
       </div>
       <aside class="hero-remind" id="reminder">
         <div class="hero-remind-head">
           <span class="hero-remind-title">最近排班提醒</span>
+          <div class="room-alerts" aria-live="polite" aria-atomic="true"></div>
           <span class="hero-remind-badge">全部直播间</span>
         </div>
         ${remindList}
