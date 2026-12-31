@@ -1,8 +1,8 @@
 # 极氪排班卡
 
-[查看直播排班](https://kayn-qy.github.io/-/) · [编辑排班表](https://kayn-qy.github.io/-/editor.html) · [监看授权](https://zeekr-alerts-qy.sillyfig3.chatgpt.site/authorize)
+[查看直播排班](https://kayn-qy.github.io/-/) · [编辑排班表](https://kayn-qy.github.io/-/editor.html) · [监看授权](https://zeekr-alerts-production.up.railway.app/authorize)
 
-[排班卡 Windows 版](https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe) · [排班卡 Mac 版](https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg) · [极氪监看 Mac 版](https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.2/Zeekr-Monitor-1.5.2-arm64.dmg)
+[排班卡 Windows 版](https://github.com/Kayn-QY/-/releases/download/v1.3.1/Zeekr-Schedule-1.3.1-Windows-x64-Setup.exe) · [排班卡 Mac 版](https://github.com/Kayn-QY/-/releases/download/v1.3.1/Zeekr-Schedule-1.3.1-arm64.dmg) · [极氪监看 Mac 版](https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.3/Zeekr-Monitor-1.5.3-arm64.dmg)
 
 排班卡首次启动需要联网。两个平台的排班卡每分钟读取同一份公开排班，网络缓存可能使新排班延迟几分钟显示。离线时可查看上次同步的数据。查看无需登录，修改排班及绑定工作表需要网页发布权限。
 

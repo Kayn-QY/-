@@ -483,7 +483,7 @@ function countdownText(start){
   return d + "天后";
 }
 // 巡查与排班独立刷新。公开端只读，任何请求都不携带登录凭据。
-var ALERT_URL = "https://zeekr-alerts-qy.sillyfig3.chatgpt.site/api/alerts";
+var ALERT_URL = "https://zeekr-alerts-production.up.railway.app/api/alerts";
 var monitorState = {online:null, events:[]};
 var alertFailures = 0;
 var loadingAlerts = false;
@@ -505,7 +505,7 @@ function readAlerts(data){
       (b.endedAt || b.startedAt) - (a.endedAt || a.startedAt) ||
       b.startedAt - a.startedAt || Number(b.status === "stopped") - Number(a.status === "stopped");
   });
-  return {online:true, events:events};
+  var slots = Array.isArray(data.sources) && data.sources.length === 2 && data.sources.every(function(s){return s && s.configured === true;}) ? data.sources.filter(function(s){return s.online === false;}).map(function(s){return s.slot;}) : []; return {online:true, events:events, offlineSlots:slots};
 }
 
 // 同一房间、同一状态并为一行。再次异常时，不再显示该项上一次的恢复。
@@ -538,7 +538,7 @@ function makeAlert(group){
   var brief = {active:reasons + "异常", recovered:reasons + "已恢复", stopped:"停巡，未确认恢复"}[group.status];
   if (group.status === "offline"){
     el.title = "监看未连接，暂时无法确认直播状态";
-    el.dataset.brief = el.textContent = "监看未连接";
+    if (group.room) el.title = "监看 " + group.room + " 未连接"; el.dataset.brief = el.textContent = group.room ? el.title : "监看未连接";
   } else {
     el.title = el.textContent = room + suffix;
     el.dataset.brief = group.room + " " + brief;
@@ -577,7 +577,7 @@ function renderMonitor(previous){
   var messages = card.querySelector(".room-alerts");
   messages.dataset.monitor = monitorState.online === null ? "loading" : monitorState.online ? "online" : "offline";
   var groups = alertGroups(monitorState.events);
-  if (monitorState.online === false) groups.push({status:"offline",room:"",labels:[]});
+  if (monitorState.online === false) groups.push({status:"offline",room:"",labels:[]}); else if (!groups.length && monitorState.offlineSlots && monitorState.offlineSlots.length === 1) groups.push({status:"offline",room:String(monitorState.offlineSlots[0]),labels:[]});
   var nodes = groups.map(makeAlert);
   var active = nodes.filter(function(el){ return el.dataset.alertStatus === "active"; });
   card.classList.toggle("has-alert", active.length > 0);
@@ -701,7 +701,7 @@ function renderHtml(updatedAt){
   h += '  <section class="hero" id="top">\n    <div class="hero-body">\n      <div class="hero-inner">\n';
   h += '      <div class="hero-eyebrow">Schedule Reminder · ZEEKR Daily Live</div>\n';
   h += '      <h1>极氪日播间排班</h1>\n';
-  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="https://kayn-qy.github.io/-/editor.html" target="_blank" rel="noopener noreferrer">编辑排班表</a>\n        <a class="btn-glass monitor-auth" href="https://zeekr-alerts-qy.sillyfig3.chatgpt.site/authorize" target="_blank" rel="noopener noreferrer">监看授权</a>\n      </div>\n      <div class="app-downloads" role="group" aria-label="下载应用">\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe" aria-label="下载排班卡 Windows 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Windows 版</a>\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg" aria-label="下载排班卡 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Mac 版</a>\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.2/Zeekr-Monitor-1.5.2-arm64.dmg" aria-label="下载极氪监看 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>极氪监看 Mac 版</a>\n      </div>\n      </div>\n';
+  h += '      <div class="hero-actions">\n        <a class="btn-primary" href="https://kayn-qy.github.io/-/editor.html" target="_blank" rel="noopener noreferrer">编辑排班表</a>\n        <a class="btn-glass monitor-auth" href="https://zeekr-alerts-production.up.railway.app/authorize" target="_blank" rel="noopener noreferrer">监看授权</a>\n      </div>\n      <div class="app-downloads" role="group" aria-label="下载应用">\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.1/Zeekr-Schedule-1.3.1-Windows-x64-Setup.exe" aria-label="下载排班卡 Windows 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Windows 版</a>\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.1/Zeekr-Schedule-1.3.1-arm64.dmg" aria-label="下载排班卡 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Mac 版</a>\n        <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.3/Zeekr-Monitor-1.5.3-arm64.dmg" aria-label="下载极氪监看 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>极氪监看 Mac 版</a>\n      </div>\n      </div>\n';
   h += '      <aside class="hero-remind" id="reminder">\n        <div class="hero-remind-head">\n          <span class="hero-remind-title">最近排班提醒</span>\n          <div class="room-alerts" aria-live="polite" aria-atomic="true"></div>\n          <span class="hero-remind-badge">全部直播间</span>\n        </div>\n        ' + remindList + '\n      </aside>\n    </div>\n  </section>\n';
   h += '  ' + marquee + '\n';
   h += '  <div class="cards-grid">\n';
@@ -1107,12 +1107,12 @@ def render_html(schedule, cfg):
         <h1>极氪日播间排班</h1>
         <div class="hero-actions">
           <a class="btn-primary" href="https://kayn-qy.github.io/-/editor.html" target="_blank" rel="noopener noreferrer">编辑排班表</a>
-          <a class="btn-glass monitor-auth" href="https://zeekr-alerts-qy.sillyfig3.chatgpt.site/authorize" target="_blank" rel="noopener noreferrer">监看授权</a>
+          <a class="btn-glass monitor-auth" href="https://zeekr-alerts-production.up.railway.app/authorize" target="_blank" rel="noopener noreferrer">监看授权</a>
         </div>
         <div class="app-downloads" role="group" aria-label="下载应用">
-          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-Windows-x64-Setup.exe" aria-label="下载排班卡 Windows 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Windows 版</a>
-          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.0/Zeekr-Schedule-1.3.0-arm64.dmg" aria-label="下载排班卡 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Mac 版</a>
-          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.2/Zeekr-Monitor-1.5.2-arm64.dmg" aria-label="下载极氪监看 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>极氪监看 Mac 版</a>
+          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.1/Zeekr-Schedule-1.3.1-Windows-x64-Setup.exe" aria-label="下载排班卡 Windows 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Windows 版</a>
+          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/v1.3.1/Zeekr-Schedule-1.3.1-arm64.dmg" aria-label="下载排班卡 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>排班卡 Mac 版</a>
+          <a class="app-download" href="https://github.com/Kayn-QY/-/releases/download/monitor-v1.5.3/Zeekr-Monitor-1.5.3-arm64.dmg" aria-label="下载极氪监看 Mac 版"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>极氪监看 Mac 版</a>
         </div>
       </div>
       <aside class="hero-remind" id="reminder">
